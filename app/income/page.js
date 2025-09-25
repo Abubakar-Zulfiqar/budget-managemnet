@@ -1,0 +1,289 @@
+'use client'
+
+import { useState } from 'react'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useForm } from 'react-hook-form'
+import { yupResolver } from '@hookform/resolvers/yup'
+import * as yup from 'yup'
+import { useAuth } from '@/contexts/AuthContext'
+import Navigation from '@/components/Navigation'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Plus, Edit, Trash2, DollarSign } from 'lucide-react'
+import { formatCurrency, formatDate } from '@/lib/utils'
+
+const incomeSchema = yup.object({
+  amount: yup.number().positive('Amount must be positive').required('Amount is required'),
+  source: yup.string().required('Source is required'),
+  date: yup.date().required('Date is required'),
+})
+
+export default function IncomePage() {
+  const [showForm, setShowForm] = useState(false)
+  const [editingIncome, setEditingIncome] = useState(null)
+  const { user } = useAuth()
+  const queryClient = useQueryClient()
+
+  const { data: incomes, isLoading } = useQuery({
+    queryKey: ['incomes'],
+    queryFn: async () => {
+      const response = await fetch('/api/income')
+      const data = await response.json()
+      return data.incomes || []
+    }
+  })
+
+  const addIncomeMutation = useMutation({
+    mutationFn: async (incomeData) => {
+      const response = await fetch('/api/income', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(incomeData)
+      })
+      return response.json()
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries(['incomes'])
+      setShowForm(false)
+      reset()
+    }
+  })
+
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+    reset,
+    setValue
+  } = useForm({
+    resolver: yupResolver(incomeSchema)
+  })
+
+  const onSubmit = (data) => {
+    addIncomeMutation.mutate(data)
+  }
+
+  const handleEdit = (income) => {
+    setEditingIncome(income)
+    setValue('amount', income.amount)
+    setValue('source', income.source)
+    setValue('date', income.date.split('T')[0])
+    setShowForm(true)
+  }
+
+  const totalIncome = incomes?.reduce((sum, income) => sum + income.amount, 0) || 0
+
+  if (!user) {
+    return <div>Please sign in to view this page.</div>
+  }
+
+  return (
+    <div className="min-h-screen bg-background">
+      <Navigation />
+      <main className="lg:pl-64">
+        <div className="p-4 lg:p-8">
+          <div className="space-y-6">
+            {/* Header */}
+            <div className="flex items-center justify-between">
+              <div>
+                <h1 className="text-3xl font-bold tracking-tight">Income</h1>
+                <p className="text-muted-foreground">Manage your income sources</p>
+              </div>
+              <Button onClick={() => setShowForm(true)}>
+                <Plus className="mr-2 h-4 w-4" />
+                Add Income
+              </Button>
+            </div>
+
+            {/* Stats */}
+            <div className="grid gap-4 md:grid-cols-3">
+              <Card>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium">Total Income</CardTitle>
+                  <DollarSign className="h-4 w-4 text-green-600" />
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold text-green-600">
+                    {formatCurrency(totalIncome)}
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    This month
+                  </p>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium">Transactions</CardTitle>
+                  <Edit className="h-4 w-4 text-blue-600" />
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold text-blue-600">
+                    {incomes?.length || 0}
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Total entries
+                  </p>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium">Average</CardTitle>
+                  <DollarSign className="h-4 w-4 text-purple-600" />
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold text-purple-600">
+                    {formatCurrency(incomes?.length ? totalIncome / incomes.length : 0)}
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Per transaction
+                  </p>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Add Income Form */}
+            {showForm && (
+              <Card>
+                <CardHeader>
+                  <CardTitle>{editingIncome ? 'Edit Income' : 'Add New Income'}</CardTitle>
+                  <CardDescription>
+                    {editingIncome ? 'Update income details' : 'Enter your income information'}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+                    <div className="grid gap-4 md:grid-cols-2">
+                      <div className="space-y-2">
+                        <Label htmlFor="amount">Amount (PKR)</Label>
+                        <Input
+                          id="amount"
+                          type="number"
+                          step="0.01"
+                          placeholder="Enter amount"
+                          {...register('amount')}
+                          className={errors.amount ? 'border-destructive' : ''}
+                        />
+                        {errors.amount && (
+                          <p className="text-sm text-destructive">{errors.amount.message}</p>
+                        )}
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="source">Source</Label>
+                        <Input
+                          id="source"
+                          placeholder="e.g., Salary, Freelance"
+                          {...register('source')}
+                          className={errors.source ? 'border-destructive' : ''}
+                        />
+                        {errors.source && (
+                          <p className="text-sm text-destructive">{errors.source.message}</p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="date">Date</Label>
+                      <Input
+                        id="date"
+                        type="date"
+                        {...register('date')}
+                        className={errors.date ? 'border-destructive' : ''}
+                      />
+                      {errors.date && (
+                        <p className="text-sm text-destructive">{errors.date.message}</p>
+                      )}
+                    </div>
+
+                    <div className="flex space-x-2">
+                      <Button type="submit" disabled={addIncomeMutation.isPending}>
+                        {addIncomeMutation.isPending ? 'Saving...' : editingIncome ? 'Update' : 'Add Income'}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => {
+                          setShowForm(false)
+                          setEditingIncome(null)
+                          reset()
+                        }}
+                      >
+                        Cancel
+                      </Button>
+                    </div>
+                  </form>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* Income List */}
+            <Card>
+              <CardHeader>
+                <CardTitle>Income History</CardTitle>
+                <CardDescription>All your income transactions</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {isLoading ? (
+                  <div className="space-y-4">
+                    {[...Array(3)].map((_, i) => (
+                      <div key={i} className="flex items-center space-x-4 p-4 border rounded-lg">
+                        <div className="h-10 w-10 bg-muted animate-pulse rounded-full"></div>
+                        <div className="flex-1 space-y-2">
+                          <div className="h-4 bg-muted animate-pulse rounded w-1/4"></div>
+                          <div className="h-3 bg-muted animate-pulse rounded w-1/2"></div>
+                        </div>
+                        <div className="h-6 bg-muted animate-pulse rounded w-20"></div>
+                      </div>
+                    ))}
+                  </div>
+                ) : incomes?.length === 0 ? (
+                  <div className="text-center py-8">
+                    <DollarSign className="mx-auto h-12 w-12 text-muted-foreground" />
+                    <h3 className="mt-2 text-sm font-medium text-foreground">No income recorded</h3>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      Get started by adding your first income.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {incomes?.map((income) => (
+                      <div key={income.id} className="flex items-center justify-between p-4 border rounded-lg">
+                        <div className="flex items-center space-x-4">
+                          <div className="w-10 h-10 bg-green-100 text-green-600 rounded-full flex items-center justify-center">
+                            <DollarSign className="h-4 w-4" />
+                          </div>
+                          <div>
+                            <p className="font-medium">{income.source}</p>
+                            <p className="text-sm text-muted-foreground">
+                              {formatDate(income.date)}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                          <span className="text-lg font-semibold text-green-600">
+                            {formatCurrency(income.amount)}
+                          </span>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleEdit(income)}
+                          >
+                            <Edit className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      </main>
+    </div>
+  )
+}

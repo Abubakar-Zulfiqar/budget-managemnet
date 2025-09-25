@@ -1,0 +1,364 @@
+'use client'
+
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { useAuth } from '@/contexts/AuthContext'
+import Navigation from '@/components/Navigation'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Select } from '@/components/ui/select'
+import { Download, Upload, BarChart3, PieChart, TrendingUp } from 'lucide-react'
+import { formatCurrency, getCurrentMonth } from '@/lib/utils'
+import { PieChart as RechartsPieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from 'recharts'
+import * as XLSX from 'xlsx'
+import Papa from 'papaparse'
+
+const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884D8', '#82CA9D']
+
+export default function ReportsPage() {
+  const [selectedMonth, setSelectedMonth] = useState(getCurrentMonth().month + 1)
+  const [selectedYear, setSelectedYear] = useState(getCurrentMonth().year)
+  const { user } = useAuth()
+
+  const { data: reportData, isLoading } = useQuery({
+    queryKey: ['reports', selectedYear, selectedMonth],
+    queryFn: async () => {
+      const [incomesRes, expensesRes] = await Promise.all([
+        fetch(`/api/income?month=${selectedMonth}&year=${selectedYear}`),
+        fetch(`/api/expenses?month=${selectedMonth}&year=${selectedYear}`)
+      ])
+      
+      const [incomesData, expensesData] = await Promise.all([
+        incomesRes.json(),
+        expensesRes.json()
+      ])
+
+      const incomes = incomesData.incomes || []
+      const expenses = expensesData.expenses || []
+
+      // Calculate totals
+      const totalIncome = incomes.reduce((sum, income) => sum + income.amount, 0)
+      const totalExpenses = expenses.reduce((sum, expense) => sum + expense.amount, 0)
+      const balance = totalIncome - totalExpenses
+
+      // Group expenses by category
+      const expensesByCategory = expenses.reduce((acc, expense) => {
+        const category = expense.category?.name || 'Uncategorized'
+        if (!acc[category]) {
+          acc[category] = 0
+        }
+        acc[category] += expense.amount
+        return acc
+      }, {})
+
+      const categoryData = Object.entries(expensesByCategory).map(([name, value], index) => ({
+        name,
+        value,
+        color: COLORS[index % COLORS.length]
+      }))
+
+      return {
+        totalIncome,
+        totalExpenses,
+        balance,
+        incomes,
+        expenses,
+        categoryData
+      }
+    }
+  })
+
+  const exportToCSV = () => {
+    if (!reportData) return
+
+    const csvData = [
+      ['Type', 'Amount', 'Description', 'Date'],
+      ...reportData.incomes.map(income => ['Income', income.amount, income.source, income.date]),
+      ...reportData.expenses.map(expense => ['Expense', expense.amount, expense.category?.name || 'Uncategorized', expense.date])
+    ]
+
+    const csv = Papa.unparse(csvData)
+    const blob = new Blob([csv], { type: 'text/csv' })
+    const url = window.URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `budget-report-${selectedYear}-${selectedMonth}.csv`
+    a.click()
+    window.URL.revokeObjectURL(url)
+  }
+
+  const exportToExcel = () => {
+    if (!reportData) return
+
+    const wsData = [
+      ['Type', 'Amount', 'Description', 'Date'],
+      ...reportData.incomes.map(income => ['Income', income.amount, income.source, income.date]),
+      ...reportData.expenses.map(expense => ['Expense', expense.amount, expense.category?.name || 'Uncategorized', expense.date])
+    ]
+
+    const ws = XLSX.utils.aoa_to_sheet(wsData)
+    const wb = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(wb, ws, 'Budget Report')
+    
+    XLSX.writeFile(wb, `budget-report-${selectedYear}-${selectedMonth}.xlsx`)
+  }
+
+  const handleFileImport = (event) => {
+    const file = event.target.files[0]
+    if (!file) return
+
+    const reader = new FileReader()
+    reader.onload = (e) => {
+      const data = e.target.result
+      
+      if (file.name.endsWith('.csv')) {
+        Papa.parse(data, {
+          header: true,
+          complete: (results) => {
+            console.log('CSV Data:', results.data)
+            // Here you would process and save the imported data
+            alert('CSV import functionality will be implemented')
+          }
+        })
+      } else if (file.name.endsWith('.xlsx') || file.name.endsWith('.xls')) {
+        const workbook = XLSX.read(data, { type: 'binary' })
+        const sheetName = workbook.SheetNames[0]
+        const worksheet = workbook.Sheets[sheetName]
+        const jsonData = XLSX.utils.sheet_to_json(worksheet)
+        console.log('Excel Data:', jsonData)
+        // Here you would process and save the imported data
+        alert('Excel import functionality will be implemented')
+      }
+    }
+
+    if (file.name.endsWith('.csv')) {
+      reader.readAsText(file)
+    } else {
+      reader.readAsBinaryString(file)
+    }
+  }
+
+  if (!user) {
+    return <div>Please sign in to view this page.</div>
+  }
+
+  return (
+    <div className="min-h-screen bg-background">
+      <Navigation />
+      <main className="lg:pl-64">
+        <div className="p-4 lg:p-8">
+          <div className="space-y-6">
+            {/* Header */}
+            <div className="flex items-center justify-between">
+              <div>
+                <h1 className="text-3xl font-bold tracking-tight">Reports & Insights</h1>
+                <p className="text-muted-foreground">Analyze your financial data</p>
+              </div>
+              <div className="flex space-x-2">
+                <Button variant="outline" onClick={exportToCSV}>
+                  <Download className="mr-2 h-4 w-4" />
+                  Export CSV
+                </Button>
+                <Button variant="outline" onClick={exportToExcel}>
+                  <Download className="mr-2 h-4 w-4" />
+                  Export Excel
+                </Button>
+                <div>
+                  <input
+                    type="file"
+                    accept=".csv,.xlsx,.xls"
+                    onChange={handleFileImport}
+                    className="hidden"
+                    id="file-import"
+                  />
+                  <Button variant="outline" asChild>
+                    <label htmlFor="file-import" className="cursor-pointer">
+                      <Upload className="mr-2 h-4 w-4" />
+                      Import
+                    </label>
+                  </Button>
+                </div>
+              </div>
+            </div>
+
+            {/* Month/Year Selector */}
+            <Card>
+              <CardHeader>
+                <CardTitle>Select Period</CardTitle>
+                <CardDescription>Choose the month and year for your report</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="flex space-x-4">
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium">Month</label>
+                    <Select value={selectedMonth} onChange={(e) => setSelectedMonth(parseInt(e.target.value))}>
+                      {Array.from({ length: 12 }, (_, i) => (
+                        <option key={i + 1} value={i + 1}>
+                          {new Date(0, i).toLocaleString('default', { month: 'long' })}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium">Year</label>
+                    <Select value={selectedYear} onChange={(e) => setSelectedYear(parseInt(e.target.value))}>
+                      {Array.from({ length: 5 }, (_, i) => {
+                        const year = new Date().getFullYear() - i
+                        return (
+                          <option key={year} value={year}>
+                            {year}
+                          </option>
+                        )
+                      })}
+                    </Select>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {isLoading ? (
+              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                {[...Array(4)].map((_, i) => (
+                  <Card key={i}>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                      <div className="h-4 bg-muted animate-pulse rounded w-24"></div>
+                      <div className="h-4 w-4 bg-muted animate-pulse rounded"></div>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="h-8 bg-muted animate-pulse rounded w-20 mb-2"></div>
+                      <div className="h-3 bg-muted animate-pulse rounded w-32"></div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            ) : (
+              <>
+                {/* Summary Cards */}
+                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                  <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                      <CardTitle className="text-sm font-medium">Total Income</CardTitle>
+                      <TrendingUp className="h-4 w-4 text-green-600" />
+                    </CardHeader>
+                    <CardContent>
+                      <div className="text-2xl font-bold text-green-600">
+                        {formatCurrency(reportData?.totalIncome || 0)}
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        {selectedMonth}/{selectedYear}
+                      </p>
+                    </CardContent>
+                  </Card>
+
+                  <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                      <CardTitle className="text-sm font-medium">Total Expenses</CardTitle>
+                      <BarChart3 className="h-4 w-4 text-red-600" />
+                    </CardHeader>
+                    <CardContent>
+                      <div className="text-2xl font-bold text-red-600">
+                        {formatCurrency(reportData?.totalExpenses || 0)}
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        {selectedMonth}/{selectedYear}
+                      </p>
+                    </CardContent>
+                  </Card>
+
+                  <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                      <CardTitle className="text-sm font-medium">Balance</CardTitle>
+                      <TrendingUp className="h-4 w-4 text-blue-600" />
+                    </CardHeader>
+                    <CardContent>
+                      <div className={`text-2xl font-bold ${(reportData?.balance || 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                        {formatCurrency(reportData?.balance || 0)}
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        {reportData?.balance >= 0 ? 'Surplus' : 'Deficit'}
+                      </p>
+                    </CardContent>
+                  </Card>
+
+                  <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                      <CardTitle className="text-sm font-medium">Savings Rate</CardTitle>
+                      <PieChart className="h-4 w-4 text-purple-600" />
+                    </CardHeader>
+                    <CardContent>
+                      <div className="text-2xl font-bold text-purple-600">
+                        {reportData?.totalIncome > 0 
+                          ? `${Math.round(((reportData?.balance || 0) / reportData.totalIncome) * 100)}%`
+                          : '0%'
+                        }
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        of income saved
+                      </p>
+                    </CardContent>
+                  </Card>
+                </div>
+
+                {/* Charts */}
+                <div className="grid gap-4 md:grid-cols-2">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Expenses by Category</CardTitle>
+                      <CardDescription>Breakdown of your spending</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="h-[300px]">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <RechartsPieChart>
+                            <Pie
+                              data={reportData?.categoryData || []}
+                              cx="50%"
+                              cy="50%"
+                              labelLine={false}
+                              label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                              outerRadius={80}
+                              fill="#8884d8"
+                              dataKey="value"
+                            >
+                              {(reportData?.categoryData || []).map((entry, index) => (
+                                <Cell key={`cell-${index}`} fill={entry.color} />
+                              ))}
+                            </Pie>
+                            <Tooltip formatter={(value) => formatCurrency(value)} />
+                          </RechartsPieChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </CardContent>
+                  </Card>
+
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Income vs Expenses</CardTitle>
+                      <CardDescription>Monthly comparison</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="h-[300px]">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <BarChart data={[
+                            { name: 'Income', value: reportData?.totalIncome || 0, fill: '#22c55e' },
+                            { name: 'Expenses', value: reportData?.totalExpenses || 0, fill: '#ef4444' }
+                          ]}>
+                            <CartesianGrid strokeDasharray="3 3" />
+                            <XAxis dataKey="name" />
+                            <YAxis tickFormatter={(value) => formatCurrency(value)} />
+                            <Tooltip formatter={(value) => formatCurrency(value)} />
+                            <Bar dataKey="value" />
+                          </BarChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      </main>
+    </div>
+  )
+}
