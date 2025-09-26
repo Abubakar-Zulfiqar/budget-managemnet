@@ -31,7 +31,20 @@ const buttonVariants = cva(
   }
 )
 
-const Button = React.forwardRef(({ className, variant, size, ...props }, ref) => {
+const Button = React.forwardRef(({ className, variant, size, asChild = false, ...props }, ref) => {
+  const Comp = asChild ? React.Fragment : "button"
+  
+  if (asChild) {
+    return (
+      <Comp>
+        {React.cloneElement(props.children, {
+          className: cn(buttonVariants({ variant, size, className }), props.children.props.className),
+          ref,
+        })}
+      </Comp>
+    )
+  }
+  
   return (
     <button
       className={cn(buttonVariants({ variant, size, className }))}

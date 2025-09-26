@@ -15,36 +15,83 @@ export default function Dashboard() {
   const [currentMonth, setCurrentMonth] = useState(getCurrentMonth())
   const { user } = useAuth()
 
-  // Mock data for now - will be replaced with actual API calls
+  // Fetch real data from APIs
   const { data: dashboardData, isLoading } = useQuery({
     queryKey: ['dashboard', currentMonth.year, currentMonth.month],
     queryFn: async () => {
-      // This will be replaced with actual API calls
+      const token = localStorage.getItem('supabase.auth.token')
+      const headers = {
+        'Content-Type': 'application/json',
+        ...(token && { 'Authorization': `Bearer ${token}` })
+      }
+
+      // Fetch current month data
+      const [incomesRes, expensesRes, savingsRes] = await Promise.all([
+        fetch(`/api/income?month=${currentMonth.month + 1}&year=${currentMonth.year}`, { headers }),
+        fetch(`/api/expenses?month=${currentMonth.month + 1}&year=${currentMonth.year}`, { headers }),
+        fetch('/api/savings', { headers })
+      ])
+
+      const [incomesData, expensesData, savingsData] = await Promise.all([
+        incomesRes.json(),
+        expensesRes.json(),
+        savingsRes.json()
+      ])
+
+      const incomes = incomesData.incomes || []
+      const expenses = expensesData.expenses || []
+      const savings = savingsData.savings || []
+
+      // Calculate totals
+      const totalIncome = incomes.reduce((sum, income) => sum + income.amount, 0)
+      const totalExpenses = expenses.reduce((sum, expense) => sum + expense.amount, 0)
+      const remainingBalance = totalIncome - totalExpenses
+
+      // Group expenses by category
+      const expensesByCategory = expenses.reduce((acc, expense) => {
+        const categoryName = expense.categories?.name || 'Uncategorized'
+        if (!acc[categoryName]) {
+          acc[categoryName] = 0
+        }
+        acc[categoryName] += expense.amount
+        return acc
+      }, {})
+
+      const categoryData = Object.entries(expensesByCategory).map(([name, value], index) => ({
+        name,
+        value,
+        color: COLORS[index % COLORS.length]
+      }))
+
+      // Calculate savings rate
+      const totalSavings = savings.reduce((sum, saving) => sum + saving.current, 0)
+      const savingsRate = totalIncome > 0 ? Math.round((totalSavings / totalIncome) * 100) : 0
+
+      // Create recent transactions (combine incomes and expenses)
+      const recentTransactions = [
+        ...incomes.slice(0, 5).map(income => ({
+          id: income.id,
+          type: 'income',
+          amount: income.amount,
+          description: income.source,
+          date: income.date
+        })),
+        ...expenses.slice(0, 5).map(expense => ({
+          id: expense.id,
+          type: 'expense',
+          amount: expense.amount,
+          description: expense.categories?.name || 'Expense',
+          date: expense.date
+        }))
+      ].sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 8)
+
       return {
-        totalIncome: 150000,
-        totalExpenses: 120000,
-        remainingBalance: 30000,
-        expensesByCategory: [
-          { name: 'Food', value: 40000, color: COLORS[0] },
-          { name: 'Rent', value: 50000, color: COLORS[1] },
-          { name: 'Transport', value: 15000, color: COLORS[2] },
-          { name: 'Utilities', value: 10000, color: COLORS[3] },
-          { name: 'Others', value: 5000, color: COLORS[4] },
-        ],
-        monthlyTrend: [
-          { month: 'Jan', income: 150000, expenses: 120000 },
-          { month: 'Feb', income: 150000, expenses: 110000 },
-          { month: 'Mar', income: 150000, expenses: 130000 },
-          { month: 'Apr', income: 150000, expenses: 120000 },
-          { month: 'May', income: 150000, expenses: 125000 },
-          { month: 'Jun', income: 150000, expenses: 120000 },
-        ],
-        recentTransactions: [
-          { id: 1, type: 'income', amount: 150000, description: 'Salary', date: '2024-01-01' },
-          { id: 2, type: 'expense', amount: 50000, description: 'Rent', date: '2024-01-01' },
-          { id: 3, type: 'expense', amount: 15000, description: 'Groceries', date: '2024-01-02' },
-          { id: 4, type: 'expense', amount: 10000, description: 'Transport', date: '2024-01-03' },
-        ]
+        totalIncome,
+        totalExpenses,
+        remainingBalance,
+        expensesByCategory: categoryData,
+        savingsRate,
+        recentTransactions
       }
     }
   })
@@ -70,7 +117,7 @@ export default function Dashboard() {
     )
   }
 
-  const { totalIncome, totalExpenses, remainingBalance, expensesByCategory, monthlyTrend, recentTransactions } = dashboardData
+  const { totalIncome, totalExpenses, remainingBalance, expensesByCategory, savingsRate, recentTransactions } = dashboardData
 
   return (
     <div className="space-y-6">
@@ -131,11 +178,11 @@ export default function Dashboard() {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Savings Goal</CardTitle>
+            <CardTitle className="text-sm font-medium">Savings Rate</CardTitle>
             <Target className="h-4 w-4 text-purple-600" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-purple-600">20%</div>
+            <div className="text-2xl font-bold text-purple-600">{savingsRate}%</div>
             <p className="text-xs text-muted-foreground">
               of income saved
             </p>
@@ -152,46 +199,66 @@ export default function Dashboard() {
           </CardHeader>
           <CardContent>
             <div className="h-[300px]">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={expensesByCategory}
-                    cx="50%"
-                    cy="50%"
-                    labelLine={false}
-                    label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
-                    outerRadius={80}
-                    fill="#8884d8"
-                    dataKey="value"
-                  >
-                    {expensesByCategory.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={entry.color} />
-                    ))}
-                  </Pie>
-                  <Tooltip formatter={(value) => formatCurrency(value)} />
-                </PieChart>
-              </ResponsiveContainer>
+              {expensesByCategory.length > 0 ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={expensesByCategory}
+                      cx="50%"
+                      cy="50%"
+                      labelLine={false}
+                      label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                      outerRadius={80}
+                      fill="#8884d8"
+                      dataKey="value"
+                    >
+                      {expensesByCategory.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip formatter={(value) => formatCurrency(value)} />
+                  </PieChart>
+                </ResponsiveContainer>
+              ) : (
+                <div className="flex items-center justify-center h-full text-muted-foreground">
+                  <div className="text-center">
+                    <p className="text-lg font-medium">No expenses yet</p>
+                    <p className="text-sm">Add some expenses to see the breakdown</p>
+                  </div>
+                </div>
+              )}
             </div>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <CardTitle>Monthly Trend</CardTitle>
-            <CardDescription>Income vs Expenses over time</CardDescription>
+            <CardTitle>Quick Stats</CardTitle>
+            <CardDescription>Your financial overview</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="h-[300px]">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={monthlyTrend}>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="month" />
-                  <YAxis tickFormatter={(value) => formatCurrency(value)} />
-                  <Tooltip formatter={(value) => formatCurrency(value)} />
-                  <Line type="monotone" dataKey="income" stroke="#22c55e" strokeWidth={2} />
-                  <Line type="monotone" dataKey="expenses" stroke="#ef4444" strokeWidth={2} />
-                </LineChart>
-              </ResponsiveContainer>
+            <div className="space-y-4">
+              <div className="flex justify-between items-center">
+                <span className="text-sm font-medium">Total Transactions</span>
+                <span className="text-lg font-bold">{recentTransactions.length}</span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-sm font-medium">Categories Used</span>
+                <span className="text-lg font-bold">{expensesByCategory.length}</span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-sm font-medium">Average Expense</span>
+                <span className="text-lg font-bold">
+                  {expensesByCategory.length > 0 
+                    ? `Rs ${Math.round(totalExpenses / expensesByCategory.length).toLocaleString()}`
+                    : 'Rs 0'
+                  }
+                </span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-sm font-medium">Savings Rate</span>
+                <span className="text-lg font-bold text-purple-600">{savingsRate}%</span>
+              </div>
             </div>
           </CardContent>
         </Card>
@@ -205,7 +272,7 @@ export default function Dashboard() {
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
-            {recentTransactions.map((transaction) => (
+            {recentTransactions.length > 0 ? recentTransactions.map((transaction) => (
               <div key={transaction.id} className="flex items-center justify-between p-4 border rounded-lg">
                 <div className="flex items-center space-x-4">
                   <div className={`w-10 h-10 rounded-full flex items-center justify-center ${
@@ -230,7 +297,12 @@ export default function Dashboard() {
                   {transaction.type === 'income' ? '+' : '-'}{formatCurrency(transaction.amount)}
                 </div>
               </div>
-            ))}
+            )) : (
+              <div className="text-center py-8 text-muted-foreground">
+                <p className="text-lg font-medium">No transactions yet</p>
+                <p className="text-sm">Add some income or expenses to see them here</p>
+              </div>
+            )}
           </div>
         </CardContent>
       </Card>

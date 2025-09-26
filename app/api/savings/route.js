@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server'
-import { prisma } from '@/lib/prisma'
 import { supabase } from '@/lib/supabase'
 
 async function getUser(request) {
@@ -20,10 +19,15 @@ export async function GET(request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    const savings = await prisma.saving.findMany({
-      where: { userId: user.id },
-      orderBy: { deadline: 'asc' }
-    })
+    const { data: savings, error } = await supabase
+      .from('savings')
+      .select('*')
+      .eq('user_id', user.id)
+      .order('deadline', { ascending: true })
+
+    if (error) {
+      return NextResponse.json({ error: 'Failed to fetch savings' }, { status: 500 })
+    }
 
     return NextResponse.json({ savings })
   } catch (error) {
@@ -40,15 +44,21 @@ export async function POST(request) {
 
     const { goalName, target, current, deadline } = await request.json()
 
-    const saving = await prisma.saving.create({
-      data: {
-        userId: user.id,
-        goalName,
+    const { data: saving, error } = await supabase
+      .from('savings')
+      .insert({
+        user_id: user.id,
+        goal_name: goalName,
         target: parseFloat(target),
         current: parseFloat(current),
-        deadline: new Date(deadline)
-      }
-    })
+        deadline: new Date(deadline).toISOString()
+      })
+      .select()
+      .single()
+
+    if (error) {
+      return NextResponse.json({ error: 'Failed to create saving' }, { status: 500 })
+    }
 
     return NextResponse.json({ saving })
   } catch (error) {

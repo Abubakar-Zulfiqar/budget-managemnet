@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server'
-import { prisma } from '@/lib/prisma'
 import { supabase } from '@/lib/supabase'
 
 async function getUser(request) {
@@ -20,10 +19,15 @@ export async function GET(request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    const categories = await prisma.category.findMany({
-      where: { userId: user.id },
-      orderBy: { name: 'asc' }
-    })
+    const { data: categories, error } = await supabase
+      .from('categories')
+      .select('*')
+      .eq('user_id', user.id)
+      .order('name', { ascending: true })
+
+    if (error) {
+      return NextResponse.json({ error: 'Failed to fetch categories' }, { status: 500 })
+    }
 
     return NextResponse.json({ categories })
   } catch (error) {
@@ -40,12 +44,18 @@ export async function POST(request) {
 
     const { name } = await request.json()
 
-    const category = await prisma.category.create({
-      data: {
-        userId: user.id,
+    const { data: category, error } = await supabase
+      .from('categories')
+      .insert({
+        user_id: user.id,
         name
-      }
-    })
+      })
+      .select()
+      .single()
+
+    if (error) {
+      return NextResponse.json({ error: 'Failed to create category' }, { status: 500 })
+    }
 
     return NextResponse.json({ category })
   } catch (error) {

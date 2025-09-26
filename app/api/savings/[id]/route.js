@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server'
-import { prisma } from '@/lib/prisma'
 import { supabase } from '@/lib/supabase'
 
 async function getUser(request) {
@@ -23,18 +22,22 @@ export async function PUT(request, { params }) {
     const { id } = params
     const { goalName, target, current, deadline } = await request.json()
 
-    const saving = await prisma.saving.update({
-      where: { 
-        id,
-        userId: user.id // Ensure user can only update their own savings
-      },
-      data: {
-        goalName,
+    const { data: saving, error } = await supabase
+      .from('savings')
+      .update({
+        goal_name: goalName,
         target: parseFloat(target),
         current: parseFloat(current),
-        deadline: new Date(deadline)
-      }
-    })
+        deadline: new Date(deadline).toISOString()
+      })
+      .eq('id', id)
+      .eq('user_id', user.id) // Ensure user can only update their own savings
+      .select()
+      .single()
+
+    if (error) {
+      return NextResponse.json({ error: 'Failed to update saving' }, { status: 500 })
+    }
 
     return NextResponse.json({ saving })
   } catch (error) {
@@ -51,12 +54,15 @@ export async function DELETE(request, { params }) {
 
     const { id } = params
 
-    await prisma.saving.delete({
-      where: { 
-        id,
-        userId: user.id // Ensure user can only delete their own savings
-      }
-    })
+    const { error } = await supabase
+      .from('savings')
+      .delete()
+      .eq('id', id)
+      .eq('user_id', user.id) // Ensure user can only delete their own savings
+
+    if (error) {
+      return NextResponse.json({ error: 'Failed to delete saving' }, { status: 500 })
+    }
 
     return NextResponse.json({ success: true })
   } catch (error) {

@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server'
-import { prisma } from '@/lib/prisma'
 import { supabase } from '@/lib/supabase'
 
 async function getUser(request) {
@@ -23,9 +22,10 @@ export async function DELETE(request, { params }) {
     const { id } = params
 
     // Check if category has associated expenses
-    const expensesCount = await prisma.expense.count({
-      where: { categoryId: id }
-    })
+    const { count: expensesCount } = await supabase
+      .from('expenses')
+      .select('*', { count: 'exact', head: true })
+      .eq('category_id', id)
 
     if (expensesCount > 0) {
       return NextResponse.json({ 
@@ -33,12 +33,15 @@ export async function DELETE(request, { params }) {
       }, { status: 400 })
     }
 
-    await prisma.category.delete({
-      where: { 
-        id,
-        userId: user.id // Ensure user can only delete their own categories
-      }
-    })
+    const { error } = await supabase
+      .from('categories')
+      .delete()
+      .eq('id', id)
+      .eq('user_id', user.id) // Ensure user can only delete their own categories
+
+    if (error) {
+      return NextResponse.json({ error: 'Failed to delete category' }, { status: 500 })
+    }
 
     return NextResponse.json({ success: true })
   } catch (error) {

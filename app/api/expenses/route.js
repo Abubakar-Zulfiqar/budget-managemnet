@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server'
-import { prisma } from '@/lib/prisma'
 import { supabase } from '@/lib/supabase'
 
 async function getUser(request) {
@@ -24,23 +23,31 @@ export async function GET(request) {
     const month = searchParams.get('month')
     const year = searchParams.get('year')
 
-    const where = { userId: user.id }
+    let query = supabase
+      .from('expenses')
+      .select(`
+        *,
+        categories (
+          id,
+          name
+        )
+      `)
+      .eq('user_id', user.id)
+      .order('date', { ascending: false })
+
     if (month && year) {
-      const startDate = new Date(year, month - 1, 1)
-      const endDate = new Date(year, month, 0)
-      where.date = {
-        gte: startDate,
-        lte: endDate
-      }
+      const startDate = new Date(year, month - 1, 1).toISOString()
+      const endDate = new Date(year, month, 0).toISOString()
+      query = query
+        .gte('date', startDate)
+        .lte('date', endDate)
     }
 
-    const expenses = await prisma.expense.findMany({
-      where,
-      include: {
-        category: true
-      },
-      orderBy: { date: 'desc' }
-    })
+    const { data: expenses, error } = await query
+
+    if (error) {
+      return NextResponse.json({ error: 'Failed to fetch expenses' }, { status: 500 })
+    }
 
     return NextResponse.json({ expenses })
   } catch (error) {
@@ -57,18 +64,27 @@ export async function POST(request) {
 
     const { amount, categoryId, note, date } = await request.json()
 
-    const expense = await prisma.expense.create({
-      data: {
-        userId: user.id,
+    const { data: expense, error } = await supabase
+      .from('expenses')
+      .insert({
+        user_id: user.id,
         amount: parseFloat(amount),
-        categoryId,
+        category_id: categoryId,
         note,
-        date: date ? new Date(date) : new Date()
-      },
-      include: {
-        category: true
-      }
-    })
+        date: date ? new Date(date).toISOString() : new Date().toISOString()
+      })
+      .select(`
+        *,
+        categories (
+          id,
+          name
+        )
+      `)
+      .single()
+
+    if (error) {
+      return NextResponse.json({ error: 'Failed to create expense' }, { status: 500 })
+    }
 
     return NextResponse.json({ expense })
   } catch (error) {

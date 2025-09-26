@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server'
-import { prisma } from '@/lib/prisma'
 import { supabase } from '@/lib/supabase'
 
 async function getUser(request) {
@@ -24,20 +23,25 @@ export async function GET(request) {
     const month = searchParams.get('month')
     const year = searchParams.get('year')
 
-    const where = { userId: user.id }
+    let query = supabase
+      .from('incomes')
+      .select('*')
+      .eq('user_id', user.id)
+      .order('date', { ascending: false })
+
     if (month && year) {
-      const startDate = new Date(year, month - 1, 1)
-      const endDate = new Date(year, month, 0)
-      where.date = {
-        gte: startDate,
-        lte: endDate
-      }
+      const startDate = new Date(year, month - 1, 1).toISOString()
+      const endDate = new Date(year, month, 0).toISOString()
+      query = query
+        .gte('date', startDate)
+        .lte('date', endDate)
     }
 
-    const incomes = await prisma.income.findMany({
-      where,
-      orderBy: { date: 'desc' }
-    })
+    const { data: incomes, error } = await query
+
+    if (error) {
+      return NextResponse.json({ error: 'Failed to fetch incomes' }, { status: 500 })
+    }
 
     return NextResponse.json({ incomes })
   } catch (error) {
@@ -54,14 +58,20 @@ export async function POST(request) {
 
     const { amount, source, date } = await request.json()
 
-    const income = await prisma.income.create({
-      data: {
-        userId: user.id,
+    const { data: income, error } = await supabase
+      .from('incomes')
+      .insert({
+        user_id: user.id,
         amount: parseFloat(amount),
         source,
-        date: date ? new Date(date) : new Date()
-      }
-    })
+        date: date ? new Date(date).toISOString() : new Date().toISOString()
+      })
+      .select()
+      .single()
+
+    if (error) {
+      return NextResponse.json({ error: 'Failed to create income' }, { status: 500 })
+    }
 
     return NextResponse.json({ income })
   } catch (error) {

@@ -48,7 +48,7 @@ export default function AuthForm() {
       if (isSignUp) {
         const { error } = await signUp(data.email, data.password)
         if (error) throw error
-        setError('Check your email for verification link')
+        // User is automatically signed in after successful signup
       } else {
         const { error } = await signIn(data.email, data.password)
         if (error) throw error
