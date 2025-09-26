@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { DollarSign, TrendingDown, TrendingUp, Target, Plus } from 'lucide-react'
 import { formatCurrency, getCurrentMonth } from '@/lib/utils'
 import { useAuth } from '@/contexts/AuthContext'
+import { supabase } from '@/lib/supabase'
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from 'recharts'
 
 const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884D8', '#82CA9D']
@@ -19,7 +20,10 @@ export default function Dashboard() {
   const { data: dashboardData, isLoading } = useQuery({
     queryKey: ['dashboard', currentMonth.year, currentMonth.month],
     queryFn: async () => {
-      const token = localStorage.getItem('supabase.auth.token')
+      // Get the current session token from Supabase
+      const { data: { session } } = await supabase.auth.getSession()
+      const token = session?.access_token
+      
       const headers = {
         'Content-Type': 'application/json',
         ...(token && { 'Authorization': `Bearer ${token}` })
