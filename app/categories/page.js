@@ -93,7 +93,7 @@ export default function CategoriesPage() {
   return (
     <div className="min-h-screen bg-background">
       <Navigation />
-      <main className="lg:pl-64">
+      <main className="lg:pl-64 pt-16 lg:pt-0">
         <div className="p-4 lg:p-8">
           <div className="space-y-6">
             {/* Header */}
