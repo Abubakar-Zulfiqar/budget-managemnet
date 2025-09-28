@@ -1,6 +1,7 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+import { useRouter } from 'next/navigation'
 import { useAuth } from '@/contexts/AuthContext'
 import { useTheme } from '@/contexts/ThemeContext'
 import Navigation from '@/components/Navigation'
@@ -12,10 +13,17 @@ import { Switch } from '@/components/ui/switch'
 import { Settings, User, Moon, Sun, Bell, Shield, Trash2 } from 'lucide-react'
 
 export default function SettingsPage() {
-  const { user, signOut } = useAuth()
+  const { user, signOut, loading } = useAuth()
   const { theme, toggleTheme } = useTheme()
+  const router = useRouter()
   const [notifications, setNotifications] = useState(true)
   const [emailUpdates, setEmailUpdates] = useState(false)
+
+  useEffect(() => {
+    if (!loading && !user) {
+      router.push('/')
+    }
+  }, [user, loading, router])
 
   const handleDeleteAccount = () => {
     if (confirm('Are you sure you want to delete your account? This action cannot be undone.')) {
@@ -24,8 +32,16 @@ export default function SettingsPage() {
     }
   }
 
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+      </div>
+    )
+  }
+
   if (!user) {
-    return <div>Please sign in to view this page.</div>
+    return null // Will redirect via useEffect
   }
 
   return (

@@ -1,6 +1,7 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+import { useRouter } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
 import { useAuth } from '@/contexts/AuthContext'
 import Navigation from '@/components/Navigation'
@@ -18,7 +19,14 @@ const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884D8', '#82CA9D'
 export default function ReportsPage() {
   const [selectedMonth, setSelectedMonth] = useState(getCurrentMonth().month + 1)
   const [selectedYear, setSelectedYear] = useState(getCurrentMonth().year)
-  const { user } = useAuth()
+  const { user, loading } = useAuth()
+  const router = useRouter()
+
+  useEffect(() => {
+    if (!loading && !user) {
+      router.push('/')
+    }
+  }, [user, loading, router])
 
   const { data: reportData, isLoading } = useQuery({
     queryKey: ['reports', selectedYear, selectedMonth],
@@ -138,8 +146,16 @@ export default function ReportsPage() {
     }
   }
 
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+      </div>
+    )
+  }
+
   if (!user) {
-    return <div>Please sign in to view this page.</div>
+    return null // Will redirect via useEffect
   }
 
   return (

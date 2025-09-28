@@ -1,6 +1,7 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+import { useRouter } from 'next/navigation'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { yupResolver } from '@hookform/resolvers/yup'
@@ -24,8 +25,15 @@ const savingsSchema = yup.object({
 export default function SavingsPage() {
   const [showForm, setShowForm] = useState(false)
   const [editingSavings, setEditingSavings] = useState(null)
-  const { user } = useAuth()
+  const { user, loading } = useAuth()
+  const router = useRouter()
   const queryClient = useQueryClient()
+
+  useEffect(() => {
+    if (!loading && !user) {
+      router.push('/')
+    }
+  }, [user, loading, router])
 
   const { data: savings, isLoading } = useQuery({
     queryKey: ['savings'],
@@ -129,8 +137,16 @@ export default function SavingsPage() {
   const totalTarget = savings?.reduce((sum, saving) => sum + saving.target, 0) || 0
   const totalCurrent = savings?.reduce((sum, saving) => sum + saving.current, 0) || 0
 
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+      </div>
+    )
+  }
+
   if (!user) {
-    return <div>Please sign in to view this page.</div>
+    return null // Will redirect via useEffect
   }
 
   return (
