@@ -10,12 +10,14 @@ import { useAuth } from '@/contexts/AuthContext'
 import { supabase } from '@/lib/supabase'
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from 'recharts'
 import AIInsights from '@/components/AIInsights'
+import QuickAddTransaction from '@/components/QuickAddTransaction'
 
 
 const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884D8', '#82CA9D']
 
 export default function Dashboard() {
   const [currentMonth, setCurrentMonth] = useState(getCurrentMonth())
+  const [showQuickAdd, setShowQuickAdd] = useState(false)
   const { user } = useAuth()
 
   // Fetch real data from APIs
@@ -137,11 +139,16 @@ export default function Dashboard() {
             Welcome back! Here's your financial overview for {currentMonth.monthName} {currentMonth.year}.
           </p>
         </div>
-        <Button>
+        <Button onClick={() => setShowQuickAdd(true)}>
           <Plus className="mr-2 h-4 w-4" />
           Add Transaction
         </Button>
       </div>
+
+      {/* Quick Add Transaction Modal */}
+      {showQuickAdd && (
+        <QuickAddTransaction onClose={() => setShowQuickAdd(false)} />
+      )}
 
       {/* Stats Cards */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">

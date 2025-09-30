@@ -68,7 +68,38 @@ export default function ExpensesPage() {
     onSuccess: () => {
       queryClient.invalidateQueries(['expenses'])
       setShowForm(false)
+      setAiSuggestion(null)
       reset()
+    }
+  })
+
+  const updateExpenseMutation = useMutation({
+    mutationFn: async ({ id, ...expenseData }) => {
+      const response = await fetch(`/api/expenses/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(expenseData)
+      })
+      return response.json()
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries(['expenses'])
+      setShowForm(false)
+      setEditingExpense(null)
+      setAiSuggestion(null)
+      reset()
+    }
+  })
+
+  const deleteExpenseMutation = useMutation({
+    mutationFn: async (expenseId) => {
+      const response = await fetch(`/api/expenses/${expenseId}`, {
+        method: 'DELETE'
+      })
+      return response.json()
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries(['expenses'])
     }
   })
 
@@ -83,16 +114,27 @@ export default function ExpensesPage() {
   })
 
   const onSubmit = (data) => {
-    addExpenseMutation.mutate(data)
+    if (editingExpense) {
+      updateExpenseMutation.mutate({ id: editingExpense.id, ...data })
+    } else {
+      addExpenseMutation.mutate(data)
+    }
   }
 
   const handleEdit = (expense) => {
     setEditingExpense(expense)
     setValue('amount', expense.amount)
-    setValue('categoryId', expense.categoryId)
+    setValue('categoryId', expense.category_id || expense.categoryId)
     setValue('note', expense.note || '')
     setValue('date', expense.date.split('T')[0])
     setShowForm(true)
+    setAiSuggestion(null)
+  }
+
+  const handleDelete = (expenseId) => {
+    if (confirm('Are you sure you want to delete this expense?')) {
+      deleteExpenseMutation.mutate(expenseId)
+    }
   }
 
   const handleAISuggestCategory = async () => {
@@ -326,8 +368,11 @@ export default function ExpensesPage() {
                     </div>
 
                     <div className="flex space-x-2">
-                      <Button type="submit" disabled={addExpenseMutation.isPending}>
-                        {addExpenseMutation.isPending ? 'Saving...' : editingExpense ? 'Update' : 'Add Expense'}
+                      <Button type="submit" disabled={addExpenseMutation.isPending || updateExpenseMutation.isPending}>
+                        {(addExpenseMutation.isPending || updateExpenseMutation.isPending) 
+                          ? 'Saving...' 
+                          : editingExpense ? 'Update Expense' : 'Add Expense'
+                        }
                       </Button>
                       <Button
                         type="button"
@@ -335,6 +380,7 @@ export default function ExpensesPage() {
                         onClick={() => {
                           setShowForm(false)
                           setEditingExpense(null)
+                          setAiSuggestion(null)
                           reset()
                         }}
                       >
@@ -398,8 +444,18 @@ export default function ExpensesPage() {
                             variant="ghost"
                             size="icon"
                             onClick={() => handleEdit(expense)}
+                            title="Edit expense"
                           >
                             <Edit className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleDelete(expense.id)}
+                            className="text-destructive hover:text-destructive"
+                            title="Delete expense"
+                          >
+                            <Trash2 className="h-4 w-4" />
                           </Button>
                         </div>
                       </div>

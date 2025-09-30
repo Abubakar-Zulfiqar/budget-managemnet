@@ -59,6 +59,35 @@ export default function IncomePage() {
     }
   })
 
+  const updateIncomeMutation = useMutation({
+    mutationFn: async ({ id, ...incomeData }) => {
+      const response = await fetch(`/api/income/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(incomeData)
+      })
+      return response.json()
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries(['incomes'])
+      setShowForm(false)
+      setEditingIncome(null)
+      reset()
+    }
+  })
+
+  const deleteIncomeMutation = useMutation({
+    mutationFn: async (incomeId) => {
+      const response = await fetch(`/api/income/${incomeId}`, {
+        method: 'DELETE'
+      })
+      return response.json()
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries(['incomes'])
+    }
+  })
+
   const {
     register,
     handleSubmit,
@@ -70,7 +99,11 @@ export default function IncomePage() {
   })
 
   const onSubmit = (data) => {
-    addIncomeMutation.mutate(data)
+    if (editingIncome) {
+      updateIncomeMutation.mutate({ id: editingIncome.id, ...data })
+    } else {
+      addIncomeMutation.mutate(data)
+    }
   }
 
   const handleEdit = (income) => {
@@ -79,6 +112,12 @@ export default function IncomePage() {
     setValue('source', income.source)
     setValue('date', income.date.split('T')[0])
     setShowForm(true)
+  }
+
+  const handleDelete = (incomeId) => {
+    if (confirm('Are you sure you want to delete this income?')) {
+      deleteIncomeMutation.mutate(incomeId)
+    }
   }
 
   const totalIncome = incomes?.reduce((sum, income) => sum + income.amount, 0) || 0
@@ -216,8 +255,11 @@ export default function IncomePage() {
                     </div>
 
                     <div className="flex space-x-2">
-                      <Button type="submit" disabled={addIncomeMutation.isPending}>
-                        {addIncomeMutation.isPending ? 'Saving...' : editingIncome ? 'Update' : 'Add Income'}
+                      <Button type="submit" disabled={addIncomeMutation.isPending || updateIncomeMutation.isPending}>
+                        {(addIncomeMutation.isPending || updateIncomeMutation.isPending)
+                          ? 'Saving...' 
+                          : editingIncome ? 'Update Income' : 'Add Income'
+                        }
                       </Button>
                       <Button
                         type="button"
@@ -287,8 +329,18 @@ export default function IncomePage() {
                             variant="ghost"
                             size="icon"
                             onClick={() => handleEdit(income)}
+                            title="Edit income"
                           >
                             <Edit className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleDelete(income.id)}
+                            className="text-destructive hover:text-destructive"
+                            title="Delete income"
+                          >
+                            <Trash2 className="h-4 w-4" />
                           </Button>
                         </div>
                       </div>

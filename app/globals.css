@@ -74,3 +74,35 @@ body {
   color: hsl(var(--foreground));
   font-family: var(--font-sans), Arial, Helvetica, sans-serif;
 }
+
+/* Ensure all interactive elements show pointer cursor */
+a,
+button,
+[role="button"],
+[type="button"],
+[type="submit"],
+[type="reset"],
+select,
+label[for],
+summary,
+[onclick] {
+  cursor: pointer;
+}
+
+/* Input fields should keep text cursor */
+input[type="text"],
+input[type="email"],
+input[type="password"],
+input[type="number"],
+input[type="search"],
+input[type="tel"],
+input[type="url"],
+textarea {
+  cursor: text;
+}
+
+/* Disabled elements should show not-allowed cursor */
+:disabled,
+[disabled] {
+  cursor: not-allowed;
+}
