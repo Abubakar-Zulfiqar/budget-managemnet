@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { yupResolver } from '@hookform/resolvers/yup'
 import * as yup from 'yup'
+import { supabase } from '@/lib/supabase'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -36,7 +37,15 @@ export default function QuickAddTransaction({ onClose }) {
   const { data: categories } = useQuery({
     queryKey: ['categories'],
     queryFn: async () => {
-      const response = await fetch('/api/categories')
+      const { data: { session } } = await supabase.auth.getSession()
+      const token = session?.access_token
+      
+      const response = await fetch('/api/categories', {
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token && { 'Authorization': `Bearer ${token}` })
+        }
+      })
       const data = await response.json()
       return data.categories || []
     },
@@ -45,6 +54,10 @@ export default function QuickAddTransaction({ onClose }) {
 
   const addTransactionMutation = useMutation({
     mutationFn: async (data) => {
+      // Get the current session token
+      const { data: { session } } = await supabase.auth.getSession()
+      const token = session?.access_token
+
       const endpoint = data.type === 'income' ? '/api/income' : '/api/expenses'
       const payload = data.type === 'income' 
         ? { amount: data.amount, source: data.source, date: data.date }
@@ -52,9 +65,18 @@ export default function QuickAddTransaction({ onClose }) {
 
       const response = await fetch(endpoint, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token && { 'Authorization': `Bearer ${token}` })
+        },
         body: JSON.stringify(payload)
       })
+      
+      if (!response.ok) {
+        const error = await response.json()
+        throw new Error(error.error || 'Failed to add transaction')
+      }
+      
       return response.json()
     },
     onSuccess: (data, variables) => {
@@ -74,7 +96,8 @@ export default function QuickAddTransaction({ onClose }) {
     handleSubmit,
     formState: { errors },
     reset,
-    watch
+    watch,
+    setValue
   } = useForm({
     resolver: yupResolver(transactionSchema),
     defaultValues: {
@@ -84,6 +107,11 @@ export default function QuickAddTransaction({ onClose }) {
   })
 
   const watchType = watch('type')
+
+  const handleTypeChange = (type) => {
+    setTransactionType(type)
+    setValue('type', type, { shouldValidate: true })
+  }
 
   const onSubmit = (data) => {
     addTransactionMutation.mutate(data)
@@ -111,16 +139,13 @@ export default function QuickAddTransaction({ onClose }) {
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             {/* Transaction Type */}
             <div className="space-y-2">
-              <Label htmlFor="type">Transaction Type</Label>
+              <Label>Transaction Type</Label>
               <div className="grid grid-cols-2 gap-2">
                 <Button
                   type="button"
                   variant={watchType === 'income' ? 'default' : 'outline'}
-                  className={watchType === 'income' ? 'bg-green-600 hover:bg-green-700' : ''}
-                  onClick={() => {
-                    setTransactionType('income')
-                    document.getElementById('type').value = 'income'
-                  }}
+                  className={watchType === 'income' ? 'bg-green-600 hover:bg-green-700 text-white' : ''}
+                  onClick={() => handleTypeChange('income')}
                 >
                   <DollarSign className="mr-2 h-4 w-4" />
                   Income
@@ -128,11 +153,8 @@ export default function QuickAddTransaction({ onClose }) {
                 <Button
                   type="button"
                   variant={watchType === 'expense' ? 'default' : 'outline'}
-                  className={watchType === 'expense' ? 'bg-red-600 hover:bg-red-700' : ''}
-                  onClick={() => {
-                    setTransactionType('expense')
-                    document.getElementById('type').value = 'expense'
-                  }}
+                  className={watchType === 'expense' ? 'bg-red-600 hover:bg-red-700 text-white' : ''}
+                  onClick={() => handleTypeChange('expense')}
                 >
                   <TrendingDown className="mr-2 h-4 w-4" />
                   Expense
@@ -140,7 +162,6 @@ export default function QuickAddTransaction({ onClose }) {
               </div>
               <input
                 type="hidden"
-                id="type"
                 {...register('type')}
               />
             </div>
