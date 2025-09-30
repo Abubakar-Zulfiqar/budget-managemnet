@@ -45,6 +45,12 @@ A modern, fully responsive budget management web application designed specifical
 - Visual progress indicators
 - Goal completion tracking
 
+### 🤖 AI Features (NEW!)
+- **Smart Expense Categorization**: AI automatically suggests categories based on expense descriptions
+- **Financial Insights**: AI-generated personalized money-saving tips
+- **Spending Analysis**: AI analyzes patterns and provides actionable recommendations
+- **Free to Use**: Powered by Hugging Face's free inference API
+
 ### 🎨 UI/UX Features
 - Fully responsive design (mobile-first)
 - Dark/Light theme toggle
@@ -60,6 +66,7 @@ A modern, fully responsive budget management web application designed specifical
 - **Database**: Supabase (PostgreSQL)
 - **ORM**: Prisma
 - **Authentication**: Supabase Auth
+- **AI/ML**: Hugging Face Inference API (free tier)
 - **Charts**: Recharts
 - **File Handling**: Papa Parse (CSV), XLSX (Excel)
 - **State Management**: TanStack Query + Context API
@@ -98,7 +105,14 @@ A modern, fully responsive budget management web application designed specifical
    NEXT_PUBLIC_SUPABASE_URL=your_supabase_url_here
    NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key_here
    DATABASE_URL=your_database_url_here
+   HUGGING_FACE_API_KEY=your_hugging_face_api_key_here
    ```
+   
+   **Get your free Hugging Face API key:**
+   - Visit [huggingface.co/settings/tokens](https://huggingface.co/settings/tokens)
+   - Create a new token with "Read" permissions
+   - Copy and paste it in your `.env.local` file
+   - See [AI_SETUP.md](./AI_SETUP.md) for detailed AI setup instructions
 
 5. **Database Setup**
    ```bash
@@ -184,12 +198,34 @@ model Saving {
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
    - `DATABASE_URL`
+   - `HUGGING_FACE_API_KEY` (for AI features)
 
 3. **Deploy**
    - Vercel will automatically deploy on every push to your main branch
    - Your app will be available at `https://your-app-name.vercel.app`
 
 ## Features in Detail
+
+### AI Integration
+The app uses free AI models from Hugging Face for intelligent features:
+
+**1. Smart Expense Categorization**
+- Uses Facebook's BART-large-mnli model for zero-shot classification
+- Analyzes expense descriptions to suggest appropriate categories
+- Automatic category selection with confidence scores
+- Works with custom categories
+
+**2. Financial Insights Generator**
+- Uses Mistral-7B-Instruct model for generating personalized tips
+- Analyzes income, expenses, and spending patterns
+- Provides 3 actionable money-saving recommendations
+- Fallback to rule-based insights if AI model is unavailable
+
+**How to Use:**
+- **Categorization**: Add an expense note → Click AI button → Category auto-selected
+- **Insights**: Dashboard → AI Financial Insights card → Click "Generate Insights"
+
+See [AI_SETUP.md](./AI_SETUP.md) for complete AI setup guide.
 
 ### Currency Support
 - All monetary values are displayed in Pakistani Rupees (PKR)

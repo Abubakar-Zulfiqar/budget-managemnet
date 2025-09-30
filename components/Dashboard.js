@@ -9,6 +9,7 @@ import { formatCurrency, getCurrentMonth } from '@/lib/utils'
 import { useAuth } from '@/contexts/AuthContext'
 import { supabase } from '@/lib/supabase'
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from 'recharts'
+import AIInsights from '@/components/AIInsights'
 
 
 const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884D8', '#82CA9D']
@@ -96,7 +97,9 @@ export default function Dashboard() {
         remainingBalance,
         expensesByCategory: categoryData,
         savingsRate,
-        recentTransactions
+        recentTransactions,
+        expenses,
+        incomes
       }
     }
   })
@@ -122,7 +125,7 @@ export default function Dashboard() {
     )
   }
 
-  const { totalIncome, totalExpenses, remainingBalance, expensesByCategory, savingsRate, recentTransactions } = dashboardData
+  const { totalIncome, totalExpenses, remainingBalance, expensesByCategory, savingsRate, recentTransactions, expenses, incomes } = dashboardData
 
   return (
     <div className="space-y-6">
@@ -194,6 +197,9 @@ export default function Dashboard() {
           </CardContent>
         </Card>
       </div>
+
+      {/* AI Insights */}
+      <AIInsights expenses={expenses} income={incomes} />
 
       {/* Charts */}
       <div className="grid gap-4 md:grid-cols-2">
