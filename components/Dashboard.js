@@ -259,7 +259,7 @@ export default function Dashboard() {
               <div className="flex justify-between items-center">
                 <span className="text-sm font-medium">Average Expense</span>
                 <span className="text-lg font-bold">
-                  {expensesByCategory.length > 0 
+                  {expensesByCategory.length > 0
                     ? `Rs ${Math.round(totalExpenses / expensesByCategory.length).toLocaleString()}`
                     : 'Rs 0'
                   }
@@ -285,11 +285,10 @@ export default function Dashboard() {
             {recentTransactions.length > 0 ? recentTransactions.map((transaction) => (
               <div key={transaction.id} className="flex items-center justify-between p-4 border rounded-lg">
                 <div className="flex items-center space-x-4">
-                  <div className={`w-10 h-10 rounded-full flex items-center justify-center ${
-                    transaction.type === 'income' 
-                      ? 'bg-green-100 text-green-600' 
-                      : 'bg-red-100 text-red-600'
-                  }`}>
+                  <div className={`w-10 h-10 rounded-full flex items-center justify-center ${transaction.type === 'income'
+                    ? 'bg-green-100 text-green-600'
+                    : 'bg-red-100 text-red-600'
+                    }`}>
                     {transaction.type === 'income' ? (
                       <TrendingUp className="h-4 w-4" />
                     ) : (
@@ -298,12 +297,11 @@ export default function Dashboard() {
                   </div>
                   <div>
                     <p className="font-medium">{transaction.description}</p>
-                    <p className="text-sm text-muted-foreground">{transaction.date}</p>
+                    <p className="text-sm text-muted-foreground">{new Date(transaction.date).toLocaleDateString()}</p>
                   </div>
                 </div>
-                <div className={`font-semibold ${
-                  transaction.type === 'income' ? 'text-green-600' : 'text-red-600'
-                }`}>
+                <div className={`font-semibold ${transaction.type === 'income' ? 'text-green-600' : 'text-red-600'
+                  }`}>
                   {transaction.type === 'income' ? '+' : '-'}{formatCurrency(transaction.amount)}
                 </div>
               </div>

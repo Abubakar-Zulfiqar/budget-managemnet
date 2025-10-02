@@ -1,16 +1,6 @@
 import { NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
-
-async function getUser(request) {
-  const authHeader = request.headers.get('authorization')
-  if (!authHeader) return null
-
-  const token = authHeader.replace('Bearer ', '')
-  const { data: { user }, error } = await supabase.auth.getUser(token)
-  
-  if (error || !user) return null
-  return user
-}
+import { getUser } from '@/lib/api-utils'
 
 export async function PUT(request, { params }) {
   try {
