@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Plus, Edit, Trash2, DollarSign } from 'lucide-react'
 import { formatCurrency, formatDate } from '@/lib/utils'
+import { fetchWithAuth } from '@/lib/api-utils'
 
 const incomeSchema = yup.object({
   amount: yup.number().positive('Amount must be positive').required('Amount is required'),
@@ -37,7 +38,7 @@ export default function IncomePage() {
   const { data: incomes, isLoading } = useQuery({
     queryKey: ['incomes'],
     queryFn: async () => {
-      const response = await fetch('/api/income')
+      const response = await fetchWithAuth('/api/income')
       const data = await response.json()
       return data.incomes || []
     }
@@ -45,9 +46,8 @@ export default function IncomePage() {
 
   const addIncomeMutation = useMutation({
     mutationFn: async (incomeData) => {
-      const response = await fetch('/api/income', {
+      const response = await fetchWithAuth('/api/income', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(incomeData)
       })
       return response.json()
@@ -61,9 +61,8 @@ export default function IncomePage() {
 
   const updateIncomeMutation = useMutation({
     mutationFn: async ({ id, ...incomeData }) => {
-      const response = await fetch(`/api/income/${id}`, {
+      const response = await fetchWithAuth(`/api/income/${id}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(incomeData)
       })
       return response.json()
@@ -78,7 +77,7 @@ export default function IncomePage() {
 
   const deleteIncomeMutation = useMutation({
     mutationFn: async (incomeId) => {
-      const response = await fetch(`/api/income/${incomeId}`, {
+      const response = await fetchWithAuth(`/api/income/${incomeId}`, {
         method: 'DELETE'
       })
       return response.json()

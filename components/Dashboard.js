@@ -11,6 +11,7 @@ import { supabase } from '@/lib/supabase'
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from 'recharts'
 import AIInsights from '@/components/AIInsights'
 import QuickAddTransaction from '@/components/QuickAddTransaction'
+import { fetchWithAuth } from '@/lib/api-utils'
 
 
 const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884D8', '#82CA9D']
@@ -24,20 +25,11 @@ export default function Dashboard() {
   const { data: dashboardData, isLoading } = useQuery({
     queryKey: ['dashboard', currentMonth.year, currentMonth.month],
     queryFn: async () => {
-      // Get the current session token from Supabase
-      const { data: { session } } = await supabase.auth.getSession()
-      const token = session?.access_token
-      
-      const headers = {
-        'Content-Type': 'application/json',
-        ...(token && { 'Authorization': `Bearer ${token}` })
-      }
-
-      // Fetch current month data
+      // Fetch current month data using authenticated fetch
       const [incomesRes, expensesRes, savingsRes] = await Promise.all([
-        fetch(`/api/income?month=${currentMonth.month + 1}&year=${currentMonth.year}`, { headers }),
-        fetch(`/api/expenses?month=${currentMonth.month + 1}&year=${currentMonth.year}`, { headers }),
-        fetch('/api/savings', { headers })
+        fetchWithAuth(`/api/income?month=${currentMonth.month + 1}&year=${currentMonth.year}`),
+        fetchWithAuth(`/api/expenses?month=${currentMonth.month + 1}&year=${currentMonth.year}`),
+        fetchWithAuth('/api/savings')
       ])
 
       const [incomesData, expensesData, savingsData] = await Promise.all([

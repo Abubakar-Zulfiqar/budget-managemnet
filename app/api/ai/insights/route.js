@@ -21,7 +21,7 @@ export async function POST(request) {
     // Group expenses by category
     const categorySpending = {}
     expenses?.forEach(expense => {
-      const categoryName = expense.category?.name || 'Other'
+      const categoryName = expense.categories?.name || 'Other'
       categorySpending[categoryName] = (categorySpending[categoryName] || 0) + expense.amount
     })
     

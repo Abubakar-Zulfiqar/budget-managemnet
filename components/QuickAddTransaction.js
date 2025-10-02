@@ -5,13 +5,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { yupResolver } from '@hookform/resolvers/yup'
 import * as yup from 'yup'
-import { supabase } from '@/lib/supabase'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select } from '@/components/ui/select'
 import { X, DollarSign, TrendingDown } from 'lucide-react'
+import { fetchWithAuth } from '@/lib/api-utils'
 
 const transactionSchema = yup.object({
   type: yup.string().oneOf(['income', 'expense']).required('Type is required'),
@@ -37,15 +37,7 @@ export default function QuickAddTransaction({ onClose }) {
   const { data: categories } = useQuery({
     queryKey: ['categories'],
     queryFn: async () => {
-      const { data: { session } } = await supabase.auth.getSession()
-      const token = session?.access_token
-      
-      const response = await fetch('/api/categories', {
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token && { 'Authorization': `Bearer ${token}` })
-        }
-      })
+      const response = await fetchWithAuth('/api/categories')
       const data = await response.json()
       return data.categories || []
     },
@@ -54,21 +46,13 @@ export default function QuickAddTransaction({ onClose }) {
 
   const addTransactionMutation = useMutation({
     mutationFn: async (data) => {
-      // Get the current session token
-      const { data: { session } } = await supabase.auth.getSession()
-      const token = session?.access_token
-
       const endpoint = data.type === 'income' ? '/api/income' : '/api/expenses'
       const payload = data.type === 'income' 
         ? { amount: data.amount, source: data.source, date: data.date }
         : { amount: data.amount, categoryId: data.categoryId, note: data.note, date: data.date }
 
-      const response = await fetch(endpoint, {
+      const response = await fetchWithAuth(endpoint, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token && { 'Authorization': `Bearer ${token}` })
-        },
         body: JSON.stringify(payload)
       })
       

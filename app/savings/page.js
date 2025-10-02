@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Plus, Target, TrendingUp, Calendar, Edit, Trash2 } from 'lucide-react'
 import { formatCurrency, formatDate } from '@/lib/utils'
+import { fetchWithAuth } from '@/lib/api-utils'
 
 const savingsSchema = yup.object({
   goalName: yup.string().required('Goal name is required'),
@@ -38,7 +39,7 @@ export default function SavingsPage() {
   const { data: savings, isLoading } = useQuery({
     queryKey: ['savings'],
     queryFn: async () => {
-      const response = await fetch('/api/savings')
+      const response = await fetchWithAuth('/api/savings')
       const data = await response.json()
       return data.savings || []
     }
@@ -46,9 +47,8 @@ export default function SavingsPage() {
 
   const addSavingsMutation = useMutation({
     mutationFn: async (savingsData) => {
-      const response = await fetch('/api/savings', {
+      const response = await fetchWithAuth('/api/savings', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(savingsData)
       })
       return response.json()
@@ -62,9 +62,8 @@ export default function SavingsPage() {
 
   const updateSavingsMutation = useMutation({
     mutationFn: async ({ id, ...savingsData }) => {
-      const response = await fetch(`/api/savings/${id}`, {
+      const response = await fetchWithAuth(`/api/savings/${id}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(savingsData)
       })
       return response.json()
@@ -79,7 +78,7 @@ export default function SavingsPage() {
 
   const deleteSavingsMutation = useMutation({
     mutationFn: async (savingsId) => {
-      const response = await fetch(`/api/savings/${savingsId}`, {
+      const response = await fetchWithAuth(`/api/savings/${savingsId}`, {
         method: 'DELETE'
       })
       return response.json()

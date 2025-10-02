@@ -132,7 +132,7 @@ AI analyzes your spending and provides 3 actionable tips
 ## 🚀 Getting Started
 
 ### Prerequisites
-- Node.js 18+
+- Node.js 18+ 
 - npm or yarn
 - Supabase account
 - Hugging Face account (for AI features)
@@ -141,18 +141,18 @@ AI analyzes your spending and provides 3 actionable tips
 ### Installation Steps
 
 #### 1. Clone the Repository
-```bash
-git clone <repository-url>
-cd budget-management
-```
+   ```bash
+   git clone <repository-url>
+   cd budget-management
+   ```
 
 #### 2. Install Dependencies
-```bash
-npm install
-```
+   ```bash
+   npm install
+   ```
 
 #### 3. Set Up Supabase
-- Create a new project at [supabase.com](https://supabase.com)
+   - Create a new project at [supabase.com](https://supabase.com)
 - Get your project URL and anon key from Settings → API
 - Get your database URL from Settings → Database
 - Run the migrations in `supabase/migrations/` folder
@@ -166,7 +166,7 @@ npm install
 #### 5. Environment Variables
 Create `.env.local` file in root directory:
 
-```env
+   ```env
 # Supabase Configuration
 NEXT_PUBLIC_SUPABASE_URL=your_supabase_project_url
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
@@ -176,9 +176,9 @@ HUGGING_FACE_API_KEY=hf_your_api_key_here
 ```
 
 #### 6. Run Development Server
-```bash
-npm run dev
-```
+   ```bash
+   npm run dev
+   ```
 
 Open [http://localhost:3000](http://localhost:3000) in your browser.
 

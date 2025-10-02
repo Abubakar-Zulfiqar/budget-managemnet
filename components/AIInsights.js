@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Sparkles, RefreshCw, TrendingUp, AlertCircle } from 'lucide-react'
+import { fetchWithAuth } from '@/lib/api-utils'
 
 export default function AIInsights({ expenses, income }) {
   const [generateInsights, setGenerateInsights] = useState(false)
@@ -12,9 +13,8 @@ export default function AIInsights({ expenses, income }) {
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['ai-insights', expenses, income],
     queryFn: async () => {
-      const response = await fetch('/api/ai/insights', {
+      const response = await fetchWithAuth('/api/ai/insights', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ expenses, income }),
       })
       

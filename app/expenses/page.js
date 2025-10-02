@@ -15,6 +15,7 @@ import { Label } from '@/components/ui/label'
 import { Select } from '@/components/ui/select'
 import { Plus, Edit, Trash2, TrendingDown, Sparkles } from 'lucide-react'
 import { formatCurrency, formatDate } from '@/lib/utils'
+import { fetchWithAuth } from '@/lib/api-utils'
 
 const expenseSchema = yup.object({
   amount: yup.number().positive('Amount must be positive').required('Amount is required'),
@@ -41,7 +42,7 @@ export default function ExpensesPage() {
   const { data: expenses, isLoading: expensesLoading } = useQuery({
     queryKey: ['expenses'],
     queryFn: async () => {
-      const response = await fetch('/api/expenses')
+      const response = await fetchWithAuth('/api/expenses')
       const data = await response.json()
       return data.expenses || []
     }
@@ -50,7 +51,7 @@ export default function ExpensesPage() {
   const { data: categories, isLoading: categoriesLoading } = useQuery({
     queryKey: ['categories'],
     queryFn: async () => {
-      const response = await fetch('/api/categories')
+      const response = await fetchWithAuth('/api/categories')
       const data = await response.json()
       return data.categories || []
     }
@@ -58,9 +59,8 @@ export default function ExpensesPage() {
 
   const addExpenseMutation = useMutation({
     mutationFn: async (expenseData) => {
-      const response = await fetch('/api/expenses', {
+      const response = await fetchWithAuth('/api/expenses', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(expenseData)
       })
       return response.json()
@@ -75,9 +75,8 @@ export default function ExpensesPage() {
 
   const updateExpenseMutation = useMutation({
     mutationFn: async ({ id, ...expenseData }) => {
-      const response = await fetch(`/api/expenses/${id}`, {
+      const response = await fetchWithAuth(`/api/expenses/${id}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(expenseData)
       })
       return response.json()
@@ -93,7 +92,7 @@ export default function ExpensesPage() {
 
   const deleteExpenseMutation = useMutation({
     mutationFn: async (expenseId) => {
-      const response = await fetch(`/api/expenses/${expenseId}`, {
+      const response = await fetchWithAuth(`/api/expenses/${expenseId}`, {
         method: 'DELETE'
       })
       return response.json()

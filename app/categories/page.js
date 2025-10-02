@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Plus, Edit, Trash2, Tag } from 'lucide-react'
+import { fetchWithAuth } from '@/lib/api-utils'
 
 const categorySchema = yup.object({
   name: yup.string().required('Category name is required'),
@@ -34,7 +35,7 @@ export default function CategoriesPage() {
   const { data: categories, isLoading } = useQuery({
     queryKey: ['categories'],
     queryFn: async () => {
-      const response = await fetch('/api/categories')
+      const response = await fetchWithAuth('/api/categories')
       const data = await response.json()
       return data.categories || []
     }
@@ -42,9 +43,8 @@ export default function CategoriesPage() {
 
   const addCategoryMutation = useMutation({
     mutationFn: async (categoryData) => {
-      const response = await fetch('/api/categories', {
+      const response = await fetchWithAuth('/api/categories', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(categoryData)
       })
       return response.json()
@@ -58,7 +58,7 @@ export default function CategoriesPage() {
 
   const deleteCategoryMutation = useMutation({
     mutationFn: async (categoryId) => {
-      const response = await fetch(`/api/categories/${categoryId}`, {
+      const response = await fetchWithAuth(`/api/categories/${categoryId}`, {
         method: 'DELETE'
       })
       return response.json()
