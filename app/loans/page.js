@@ -56,7 +56,8 @@ export default function LoansPage() {
     const { data: loansData, isLoading: isLoadingLoans } = useQuery({
         queryKey: ['loans'],
         queryFn: async () => {
-            const data = await fetchWithAuth('/api/loans')
+            const response = await fetchWithAuth('/api/loans')
+            const data = await response.json()
             return data
         },
         enabled: !!user
@@ -66,7 +67,8 @@ export default function LoansPage() {
     const { data: paymentsData, isLoading: isLoadingPayments } = useQuery({
         queryKey: ['loan-payments', selectedLoan?.id],
         queryFn: async () => {
-            const data = await fetchWithAuth(`/api/loans/${selectedLoan.id}/payments`)
+            const response = await fetchWithAuth(`/api/loans/${selectedLoan.id}/payments`)
+            const data = await response.json()
             return data
         },
         enabled: !!selectedLoan
@@ -75,10 +77,11 @@ export default function LoansPage() {
     // Add loan mutation
     const addLoanMutation = useMutation({
         mutationFn: async (loanData) => {
-            const data = await fetchWithAuth('/api/loans', {
+            const response = await fetchWithAuth('/api/loans', {
                 method: 'POST',
                 body: JSON.stringify(loanData)
             })
+            const data = await response.json()
             return data
         },
         onSuccess: () => {
@@ -92,10 +95,11 @@ export default function LoansPage() {
     // Update loan mutation
     const updateLoanMutation = useMutation({
         mutationFn: async ({ id, ...loanData }) => {
-            const data = await fetchWithAuth(`/api/loans/${id}`, {
+            const response = await fetchWithAuth(`/api/loans/${id}`, {
                 method: 'PUT',
                 body: JSON.stringify(loanData)
             })
+            const data = await response.json()
             return data
         },
         onSuccess: () => {
@@ -110,9 +114,10 @@ export default function LoansPage() {
     // Delete loan mutation
     const deleteLoanMutation = useMutation({
         mutationFn: async (loanId) => {
-            const data = await fetchWithAuth(`/api/loans/${loanId}`, {
+            const response = await fetchWithAuth(`/api/loans/${loanId}`, {
                 method: 'DELETE'
             })
+            const data = await response.json()
             return data
         },
         onSuccess: () => {
@@ -124,10 +129,11 @@ export default function LoansPage() {
     // Add payment mutation
     const addPaymentMutation = useMutation({
         mutationFn: async ({ loanId, paymentData }) => {
-            const data = await fetchWithAuth(`/api/loans/${loanId}/payments`, {
+            const response = await fetchWithAuth(`/api/loans/${loanId}/payments`, {
                 method: 'POST',
                 body: JSON.stringify(paymentData)
             })
+            const data = await response.json()
             return data
         },
         onSuccess: (data) => {
