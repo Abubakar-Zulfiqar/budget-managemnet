@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { DollarSign, TrendingDown, TrendingUp, Target, Plus } from 'lucide-react'
+import { DollarSign, TrendingDown, TrendingUp, Target, Plus, HandCoins } from 'lucide-react'
 import { formatCurrency, getCurrentMonth } from '@/lib/utils'
 import { useAuth } from '@/contexts/AuthContext'
 import { supabase } from '@/lib/supabase'
@@ -30,18 +30,20 @@ export default function Dashboard() {
       const prevYear = currentMonth.month === 0 ? currentMonth.year - 1 : currentMonth.year
 
       // Fetch current month and previous month data
-      const [incomesRes, expensesRes, savingsRes, prevIncomesRes, prevExpensesRes] = await Promise.all([
+      const [incomesRes, expensesRes, savingsRes, loansRes, prevIncomesRes, prevExpensesRes] = await Promise.all([
         fetchWithAuth(`/api/income?month=${currentMonth.month + 1}&year=${currentMonth.year}`),
         fetchWithAuth(`/api/expenses?month=${currentMonth.month + 1}&year=${currentMonth.year}`),
         fetchWithAuth('/api/savings'),
+        fetchWithAuth('/api/loans'),
         fetchWithAuth(`/api/income?month=${prevMonth + 1}&year=${prevYear}`),
         fetchWithAuth(`/api/expenses?month=${prevMonth + 1}&year=${prevYear}`)
       ])
 
-      const [incomesData, expensesData, savingsData, prevIncomesData, prevExpensesData] = await Promise.all([
+      const [incomesData, expensesData, savingsData, loansData, prevIncomesData, prevExpensesData] = await Promise.all([
         incomesRes.json(),
         expensesRes.json(),
         savingsRes.json(),
+        loansRes.json(),
         prevIncomesRes.json(),
         prevExpensesRes.json()
       ])
@@ -49,6 +51,7 @@ export default function Dashboard() {
       const incomes = incomesData.incomes || []
       const expenses = expensesData.expenses || []
       const savings = savingsData.savings || []
+      const loans = loansData.loans || []
       const prevIncomes = prevIncomesData.incomes || []
       const prevExpenses = prevExpensesData.expenses || []
 
@@ -103,6 +106,15 @@ export default function Dashboard() {
         }))
       ].sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 8)
 
+      // Calculate loan statistics
+      const totalLoansGiven = loans
+        .filter(l => l.loan_type === 'given')
+        .reduce((sum, l) => sum + parseFloat(l.remaining_amount), 0)
+
+      const totalLoansTaken = loans
+        .filter(l => l.loan_type === 'taken')
+        .reduce((sum, l) => sum + parseFloat(l.remaining_amount), 0)
+
       return {
         totalIncome,
         totalExpenses,
@@ -113,7 +125,10 @@ export default function Dashboard() {
         expenses,
         incomes,
         incomeChange,
-        expenseChange
+        expenseChange,
+        totalLoansGiven,
+        totalLoansTaken,
+        loans
       }
     },
     refetchOnWindowFocus: true,
@@ -141,7 +156,7 @@ export default function Dashboard() {
     )
   }
 
-  const { totalIncome, totalExpenses, remainingBalance, expensesByCategory, savingsRate, recentTransactions, expenses, incomes, incomeChange, expenseChange } = dashboardData
+  const { totalIncome, totalExpenses, remainingBalance, expensesByCategory, savingsRate, recentTransactions, expenses, incomes, incomeChange, expenseChange, totalLoansGiven, totalLoansTaken } = dashboardData
 
   return (
     <div className="space-y-6">
@@ -219,6 +234,41 @@ export default function Dashboard() {
         </Card>
       </div>
 
+      {/* Loans Summary Cards */}
+      {(totalLoansGiven > 0 || totalLoansTaken > 0) && (
+        <div className="grid gap-4 md:grid-cols-2">
+          {totalLoansGiven > 0 && (
+            <Card className="border-green-200 dark:border-green-900">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Loans Given</CardTitle>
+                <HandCoins className="h-4 w-4 text-green-600" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold text-green-600">{formatCurrency(totalLoansGiven)}</div>
+                <p className="text-xs text-muted-foreground">
+                  Amount to receive back
+                </p>
+              </CardContent>
+            </Card>
+          )}
+
+          {totalLoansTaken > 0 && (
+            <Card className="border-orange-200 dark:border-orange-900">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Loans Taken</CardTitle>
+                <HandCoins className="h-4 w-4 text-orange-600" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold text-orange-600">{formatCurrency(totalLoansTaken)}</div>
+                <p className="text-xs text-muted-foreground">
+                  Amount to pay back
+                </p>
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      )}
+
       {/* AI Insights */}
       <AIInsights expenses={expenses} income={incomes} />
 
@@ -248,7 +298,14 @@ export default function Dashboard() {
                         <Cell key={`cell-${index}`} fill={entry.color} />
                       ))}
                     </Pie>
-                    <Tooltip formatter={(value) => formatCurrency(value)} />
+                    <Tooltip
+                      formatter={(value) => formatCurrency(value)}
+                      contentStyle={{
+                        backgroundColor: 'hsl(var(--card))',
+                        border: '1px solid hsl(var(--border))',
+                        color: 'hsl(var(--card-foreground))'
+                      }}
+                    />
                   </PieChart>
                 </ResponsiveContainer>
               ) : (

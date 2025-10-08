@@ -11,7 +11,7 @@ const DatePickerInput = forwardRef(({ value, onClick, placeholder, className, ..
     <div className="relative">
         <input
             ref={ref}
-            value={value}
+            value={value || ''}
             onClick={onClick}
             placeholder={placeholder}
             readOnly
@@ -21,7 +21,7 @@ const DatePickerInput = forwardRef(({ value, onClick, placeholder, className, ..
             )}
             {...props}
         />
-        <Calendar className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground pointer-events-none" />
+        <Calendar className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground dark:text-foreground/80 hover:text-foreground pointer-events-none" />
     </div>
 ))
 
@@ -44,6 +44,10 @@ export function DatePickerComponent({
                 showPopperArrow={false}
                 popperClassName="react-datepicker-popper"
                 className="w-full"
+                showMonthDropdown
+                showYearDropdown
+                dropdownMode="select"
+                autoComplete="off"
                 {...props}
             />
         </div>

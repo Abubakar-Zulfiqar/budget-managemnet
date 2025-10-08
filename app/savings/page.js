@@ -12,6 +12,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { DatePickerComponent } from '@/components/ui/date-picker'
 import { Plus, Target, TrendingUp, Calendar, Edit, Trash2 } from 'lucide-react'
 import { formatCurrency, formatDate } from '@/lib/utils'
 import { fetchWithAuth } from '@/lib/api-utils'
@@ -26,6 +27,7 @@ const savingsSchema = yup.object({
 export default function SavingsPage() {
   const [showForm, setShowForm] = useState(false)
   const [editingSavings, setEditingSavings] = useState(null)
+  const [selectedDate, setSelectedDate] = useState(new Date())
   const { user, loading } = useAuth()
   const router = useRouter()
   const queryClient = useQueryClient()
@@ -56,6 +58,7 @@ export default function SavingsPage() {
     onSuccess: () => {
       queryClient.invalidateQueries(['savings'])
       setShowForm(false)
+      setSelectedDate(new Date())
       reset()
     }
   })
@@ -72,6 +75,7 @@ export default function SavingsPage() {
       queryClient.invalidateQueries(['savings'])
       setShowForm(false)
       setEditingSavings(null)
+      setSelectedDate(new Date())
       reset()
     }
   })
@@ -111,7 +115,9 @@ export default function SavingsPage() {
     setValue('goalName', savings.goalName)
     setValue('target', savings.target)
     setValue('current', savings.current)
-    setValue('deadline', savings.deadline.split('T')[0])
+    const savingsDate = new Date(savings.deadline)
+    setSelectedDate(savingsDate)
+    setValue('deadline', savingsDate)
     setShowForm(true)
   }
 
@@ -272,10 +278,13 @@ export default function SavingsPage() {
 
                     <div className="space-y-2">
                       <Label htmlFor="deadline">Target Date</Label>
-                      <Input
-                        id="deadline"
-                        type="date"
-                        {...register('deadline')}
+                      <DatePickerComponent
+                        selected={selectedDate}
+                        onChange={(date) => {
+                          setSelectedDate(date)
+                          setValue('deadline', date, { shouldValidate: true })
+                        }}
+                        placeholder="Select target date"
                         className={errors.deadline ? 'border-destructive' : ''}
                       />
                       {errors.deadline && (
@@ -285,8 +294,8 @@ export default function SavingsPage() {
 
                     <div className="flex space-x-2">
                       <Button type="submit" disabled={addSavingsMutation.isPending || updateSavingsMutation.isPending}>
-                        {addSavingsMutation.isPending || updateSavingsMutation.isPending 
-                          ? 'Saving...' 
+                        {addSavingsMutation.isPending || updateSavingsMutation.isPending
+                          ? 'Saving...'
                           : editingSavings ? 'Update Goal' : 'Add Goal'
                         }
                       </Button>
@@ -296,6 +305,7 @@ export default function SavingsPage() {
                         onClick={() => {
                           setShowForm(false)
                           setEditingSavings(null)
+                          setSelectedDate(new Date())
                           reset()
                         }}
                       >
@@ -340,14 +350,14 @@ export default function SavingsPage() {
                       const progress = getProgressPercentage(saving.current, saving.target)
                       const daysRemaining = getDaysRemaining(saving.deadline)
                       const isOverdue = daysRemaining < 0
-                      
+
                       return (
                         <div key={saving.id} className="p-4 border rounded-lg">
                           <div className="flex items-center justify-between mb-2">
                             <div>
                               <h3 className="font-medium">{saving.goalName}</h3>
                               <p className="text-sm text-muted-foreground">
-                                Target: {formatCurrency(saving.target)} • 
+                                Target: {formatCurrency(saving.target)} •
                                 Current: {formatCurrency(saving.current)}
                               </p>
                             </div>
@@ -369,27 +379,26 @@ export default function SavingsPage() {
                               </Button>
                             </div>
                           </div>
-                          
+
                           <div className="space-y-2">
                             <div className="flex justify-between text-sm">
                               <span>{Math.round(progress)}% complete</span>
                               <span className={isOverdue ? 'text-destructive' : 'text-muted-foreground'}>
-                                {isOverdue 
+                                {isOverdue
                                   ? `${Math.abs(daysRemaining)} days overdue`
                                   : `${daysRemaining} days remaining`
                                 }
                               </span>
                             </div>
-                            
+
                             <div className="w-full bg-muted rounded-full h-2">
                               <div
-                                className={`h-2 rounded-full transition-all ${
-                                  progress >= 100 ? 'bg-green-500' : 'bg-primary'
-                                }`}
+                                className={`h-2 rounded-full transition-all ${progress >= 100 ? 'bg-green-500' : 'bg-primary'
+                                  }`}
                                 style={{ width: `${progress}%` }}
                               />
                             </div>
-                            
+
                             <div className="flex items-center justify-between text-xs text-muted-foreground">
                               <span>{formatCurrency(saving.current)} saved</span>
                               <span>{formatCurrency(saving.target - saving.current)} to go</span>

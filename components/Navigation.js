@@ -6,18 +6,19 @@ import { usePathname } from 'next/navigation'
 import { useAuth } from '@/contexts/AuthContext'
 import { useTheme } from '@/contexts/ThemeContext'
 import { Button } from '@/components/ui/button'
-import { 
-  Home, 
-  DollarSign, 
-  TrendingDown, 
-  Target, 
-  BarChart3, 
-  Settings, 
-  Menu, 
-  X, 
-  Sun, 
+import {
+  Home,
+  DollarSign,
+  TrendingDown,
+  Target,
+  BarChart3,
+  Settings,
+  Menu,
+  X,
+  Sun,
   Moon,
-  LogOut
+  LogOut,
+  HandCoins
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -25,6 +26,7 @@ const navigation = [
   { name: 'Dashboard', href: '/', icon: Home },
   { name: 'Income', href: '/income', icon: DollarSign },
   { name: 'Expenses', href: '/expenses', icon: TrendingDown },
+  { name: 'Loans', href: '/loans', icon: HandCoins },
   { name: 'Categories', href: '/categories', icon: Target },
   { name: 'Reports', href: '/reports', icon: BarChart3 },
   { name: 'Settings', href: '/settings', icon: Settings },
@@ -59,7 +61,7 @@ export default function Navigation() {
               {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </Button>
           </div>
-          
+
           <div className="flex-1 px-4 py-6 space-y-2">
             {navigation.map((item) => {
               const isActive = pathname === item.href
@@ -80,7 +82,7 @@ export default function Navigation() {
               )
             })}
           </div>
-          
+
           <div className="p-4 border-t">
             <div className="flex items-center space-x-3">
               <div className="w-8 h-8 bg-primary rounded-full flex items-center justify-center">

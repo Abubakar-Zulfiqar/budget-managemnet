@@ -32,18 +32,21 @@ export default function ReportsPage() {
   const { data: reportData, isLoading } = useQuery({
     queryKey: ['reports', selectedYear, selectedMonth],
     queryFn: async () => {
-      const [incomesRes, expensesRes] = await Promise.all([
+      const [incomesRes, expensesRes, loansRes] = await Promise.all([
         fetchWithAuth(`/api/income?month=${selectedMonth}&year=${selectedYear}`),
-        fetchWithAuth(`/api/expenses?month=${selectedMonth}&year=${selectedYear}`)
+        fetchWithAuth(`/api/expenses?month=${selectedMonth}&year=${selectedYear}`),
+        fetchWithAuth('/api/loans')
       ])
 
-      const [incomesData, expensesData] = await Promise.all([
+      const [incomesData, expensesData, loansData] = await Promise.all([
         incomesRes.json(),
-        expensesRes.json()
+        expensesRes.json(),
+        loansRes.json()
       ])
 
       const incomes = incomesData.incomes || []
       const expenses = expensesData.expenses || []
+      const loans = loansData.loans || []
 
       // Calculate totals
       const totalIncome = incomes.reduce((sum, income) => sum + income.amount, 0)
@@ -66,13 +69,30 @@ export default function ReportsPage() {
         color: COLORS[index % COLORS.length]
       }))
 
+      // Calculate loan statistics
+      const totalLoansGiven = loans
+        .filter(l => l.loan_type === 'given')
+        .reduce((sum, l) => sum + parseFloat(l.remaining_amount), 0)
+
+      const totalLoansTaken = loans
+        .filter(l => l.loan_type === 'taken')
+        .reduce((sum, l) => sum + parseFloat(l.remaining_amount), 0)
+
+      const activeLoans = loans.filter(l => l.status === 'active')
+      const completedLoans = loans.filter(l => l.status === 'completed')
+
       return {
         totalIncome,
         totalExpenses,
         balance,
         incomes,
         expenses,
-        categoryData
+        categoryData,
+        loans,
+        totalLoansGiven,
+        totalLoansTaken,
+        activeLoans,
+        completedLoans
       }
     }
   })
@@ -342,7 +362,14 @@ export default function ReportsPage() {
                                   <Cell key={`cell-${index}`} fill={entry.color} />
                                 ))}
                               </Pie>
-                              <Tooltip formatter={(value) => formatCurrency(value)} />
+                              <Tooltip
+                                formatter={(value) => formatCurrency(value)}
+                                contentStyle={{
+                                  backgroundColor: 'hsl(var(--card))',
+                                  border: '1px solid hsl(var(--border))',
+                                  color: 'hsl(var(--card-foreground))'
+                                }}
+                              />
                             </RechartsPieChart>
                           </ResponsiveContainer>
                         ) : (
@@ -370,10 +397,17 @@ export default function ReportsPage() {
                               { name: 'Income', value: reportData?.totalIncome || 0, fill: '#22c55e' },
                               { name: 'Expenses', value: reportData?.totalExpenses || 0, fill: '#ef4444' }
                             ]}>
-                              <CartesianGrid strokeDasharray="3 3" />
-                              <XAxis dataKey="name" />
-                              <YAxis tickFormatter={(value) => formatCurrency(value)} />
-                              <Tooltip formatter={(value) => formatCurrency(value)} />
+                              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                              <XAxis dataKey="name" tick={{ fill: 'hsl(var(--foreground))' }} />
+                              <YAxis tickFormatter={(value) => formatCurrency(value)} tick={{ fill: 'hsl(var(--foreground))' }} />
+                              <Tooltip
+                                formatter={(value) => formatCurrency(value)}
+                                contentStyle={{
+                                  backgroundColor: 'hsl(var(--card))',
+                                  border: '1px solid hsl(var(--border))',
+                                  color: 'hsl(var(--card-foreground))'
+                                }}
+                              />
                               <Bar dataKey="value" />
                             </BarChart>
                           </ResponsiveContainer>
@@ -389,6 +423,106 @@ export default function ReportsPage() {
                     </CardContent>
                   </Card>
                 </div>
+
+                {/* Loans Summary Section */}
+                {reportData?.loans && reportData.loans.length > 0 && (
+                  <div className="mt-6">
+                    <h2 className="text-2xl font-bold mb-4">Loan Management Summary</h2>
+                    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                      <Card className="border-green-200 dark:border-green-900">
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                          <CardTitle className="text-sm font-medium">Loans Given</CardTitle>
+                          <TrendingUp className="h-4 w-4 text-green-600" />
+                        </CardHeader>
+                        <CardContent>
+                          <div className="text-2xl font-bold text-green-600">
+                            {formatCurrency(reportData?.totalLoansGiven || 0)}
+                          </div>
+                          <p className="text-xs text-muted-foreground">To receive</p>
+                        </CardContent>
+                      </Card>
+
+                      <Card className="border-orange-200 dark:border-orange-900">
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                          <CardTitle className="text-sm font-medium">Loans Taken</CardTitle>
+                          <TrendingUp className="h-4 w-4 text-orange-600" />
+                        </CardHeader>
+                        <CardContent>
+                          <div className="text-2xl font-bold text-orange-600">
+                            {formatCurrency(reportData?.totalLoansTaken || 0)}
+                          </div>
+                          <p className="text-xs text-muted-foreground">To pay back</p>
+                        </CardContent>
+                      </Card>
+
+                      <Card>
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                          <CardTitle className="text-sm font-medium">Active Loans</CardTitle>
+                          <BarChart3 className="h-4 w-4 text-blue-600" />
+                        </CardHeader>
+                        <CardContent>
+                          <div className="text-2xl font-bold text-blue-600">
+                            {reportData?.activeLoans?.length || 0}
+                          </div>
+                          <p className="text-xs text-muted-foreground">In progress</p>
+                        </CardContent>
+                      </Card>
+
+                      <Card>
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                          <CardTitle className="text-sm font-medium">Completed</CardTitle>
+                          <PieChart className="h-4 w-4 text-purple-600" />
+                        </CardHeader>
+                        <CardContent>
+                          <div className="text-2xl font-bold text-purple-600">
+                            {reportData?.completedLoans?.length || 0}
+                          </div>
+                          <p className="text-xs text-muted-foreground">Settled</p>
+                        </CardContent>
+                      </Card>
+                    </div>
+
+                    {/* Loans Chart */}
+                    <Card className="mt-4">
+                      <CardHeader>
+                        <CardTitle>Loans Overview</CardTitle>
+                        <CardDescription>Loans given vs taken (remaining amounts)</CardDescription>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="h-[300px]">
+                          {(reportData?.totalLoansGiven > 0 || reportData?.totalLoansTaken > 0) ? (
+                            <ResponsiveContainer width="100%" height="100%">
+                              <BarChart data={[
+                                { name: 'Loans Given', value: reportData?.totalLoansGiven || 0, fill: '#22c55e' },
+                                { name: 'Loans Taken', value: reportData?.totalLoansTaken || 0, fill: '#f97316' }
+                              ]}>
+                                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                                <XAxis dataKey="name" tick={{ fill: 'hsl(var(--foreground))' }} />
+                                <YAxis tickFormatter={(value) => formatCurrency(value)} tick={{ fill: 'hsl(var(--foreground))' }} />
+                                <Tooltip
+                                  formatter={(value) => formatCurrency(value)}
+                                  contentStyle={{
+                                    backgroundColor: 'hsl(var(--card))',
+                                    border: '1px solid hsl(var(--border))',
+                                    color: 'hsl(var(--card-foreground))'
+                                  }}
+                                />
+                                <Bar dataKey="value" />
+                              </BarChart>
+                            </ResponsiveContainer>
+                          ) : (
+                            <div className="flex items-center justify-center h-full text-muted-foreground">
+                              <div className="text-center">
+                                <p className="text-lg font-medium">All loans settled</p>
+                                <p className="text-sm">Great job managing your loans!</p>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </div>
+                )}
               </>
             )}
           </div>

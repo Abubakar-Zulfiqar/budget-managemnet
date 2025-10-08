@@ -197,3 +197,193 @@ textarea {
 .react-datepicker__triangle::before {
   border-bottom-color: hsl(var(--border));
 }
+
+/* Additional dark mode fixes for react-datepicker */
+.dark .react-datepicker {
+  background-color: hsl(var(--background));
+  border: 1px solid hsl(var(--border));
+  color: hsl(var(--foreground));
+}
+
+.dark .react-datepicker__header {
+  background-color: hsl(var(--card));
+  border-bottom: 1px solid hsl(var(--border));
+}
+
+.dark .react-datepicker__current-month,
+.dark .react-datepicker__day-name {
+  color: hsl(var(--foreground));
+}
+
+.dark .react-datepicker__day {
+  color: hsl(var(--foreground));
+}
+
+/* Enhanced hover states for better visibility */
+.react-datepicker__day:hover {
+  background-color: hsl(var(--accent));
+  color: hsl(var(--accent-foreground));
+}
+
+.dark .react-datepicker__day:hover {
+  background-color: hsl(var(--accent));
+  color: hsl(var(--accent-foreground));
+}
+
+/* Ensure hover states work in both light and dark modes */
+.react-datepicker__day:hover:not(.react-datepicker__day--selected) {
+  background-color: hsl(var(--accent));
+  color: hsl(var(--accent-foreground));
+}
+
+.dark .react-datepicker__day:hover:not(.react-datepicker__day--selected) {
+  background-color: hsl(var(--accent));
+  color: hsl(var(--accent-foreground));
+}
+
+.dark .react-datepicker__day--selected {
+  background-color: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+}
+
+.dark .react-datepicker__day--keyboard-selected {
+  background-color: hsl(var(--accent));
+  color: hsl(var(--accent-foreground));
+}
+
+.dark .react-datepicker__day--today {
+  background-color: hsl(var(--muted));
+  color: hsl(var(--muted-foreground));
+}
+
+.dark .react-datepicker__day--disabled {
+  color: hsl(var(--muted-foreground));
+  opacity: 0.5;
+}
+
+.dark .react-datepicker__navigation {
+  background-color: transparent;
+  border: none;
+  color: hsl(var(--foreground));
+}
+
+.dark .react-datepicker__navigation:hover {
+  background-color: hsl(var(--accent));
+  color: hsl(var(--accent-foreground));
+}
+
+.dark .react-datepicker__month-container {
+  background-color: hsl(var(--background));
+}
+
+.dark .react-datepicker__time-container {
+  background-color: hsl(var(--background));
+  border-left: 1px solid hsl(var(--border));
+}
+
+.dark .react-datepicker__time-list-item:hover {
+  background-color: hsl(var(--accent));
+  color: hsl(var(--accent-foreground));
+}
+
+.dark .react-datepicker__time-list-item--selected {
+  background-color: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+}
+
+.dark .react-datepicker__triangle {
+  border-bottom-color: hsl(var(--background));
+}
+
+.dark .react-datepicker__triangle::before {
+  border-bottom-color: hsl(var(--border));
+}
+
+/* Additional dark mode fixes for form elements */
+.dark input[type="text"],
+.dark input[type="email"],
+.dark input[type="password"],
+.dark input[type="number"],
+.dark input[type="search"],
+.dark input[type="tel"],
+.dark input[type="url"],
+.dark textarea,
+.dark select {
+  background-color: hsl(var(--background));
+  color: hsl(var(--foreground));
+  border-color: hsl(var(--border));
+}
+
+.dark input[type="text"]:focus,
+.dark input[type="email"]:focus,
+.dark input[type="password"]:focus,
+.dark input[type="number"]:focus,
+.dark input[type="search"]:focus,
+.dark input[type="tel"]:focus,
+.dark input[type="url"]:focus,
+.dark textarea:focus,
+.dark select:focus {
+  border-color: hsl(var(--ring));
+  box-shadow: 0 0 0 2px hsl(var(--ring) / 0.2);
+}
+
+.dark input::placeholder,
+.dark textarea::placeholder {
+  color: hsl(var(--muted-foreground));
+}
+
+/* Ensure all icons are visible in dark mode */
+.dark svg {
+  color: inherit;
+}
+
+/* Fix for any potential icon visibility issues */
+.dark .lucide {
+  color: currentColor;
+}
+
+/* Ensure proper contrast for all text elements */
+.dark h1,
+.dark h2,
+.dark h3,
+.dark h4,
+.dark h5,
+.dark h6 {
+  color: hsl(var(--foreground));
+}
+
+.dark p,
+.dark span,
+.dark div {
+  color: inherit;
+}
+
+/* Fix for any potential button visibility issues */
+.dark button {
+  color: inherit;
+}
+
+.dark button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Additional datepicker hover fixes */
+.react-datepicker__day:hover {
+  background-color: hsl(var(--accent)) !important;
+  color: hsl(var(--accent-foreground)) !important;
+}
+
+.dark .react-datepicker__day:hover {
+  background-color: hsl(var(--accent)) !important;
+  color: hsl(var(--accent-foreground)) !important;
+}
+
+/* Fix for any white text on hover */
+.react-datepicker__day:hover * {
+  color: hsl(var(--accent-foreground)) !important;
+}
+
+.dark .react-datepicker__day:hover * {
+  color: hsl(var(--accent-foreground)) !important;
+}
