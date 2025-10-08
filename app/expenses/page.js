@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select } from '@/components/ui/select'
+import { DatePickerComponent } from '@/components/ui/date-picker'
 import { Plus, Edit, Trash2, TrendingDown, Sparkles } from 'lucide-react'
 import { formatCurrency, formatDate } from '@/lib/utils'
 import { fetchWithAuth } from '@/lib/api-utils'
@@ -29,6 +30,9 @@ export default function ExpensesPage() {
   const [editingExpense, setEditingExpense] = useState(null)
   const [aiSuggestion, setAiSuggestion] = useState(null)
   const [isCategorizingAI, setIsCategorizingAI] = useState(false)
+  const [showCreateCategory, setShowCreateCategory] = useState(false)
+  const [newCategoryName, setNewCategoryName] = useState('')
+  const [selectedDate, setSelectedDate] = useState(new Date())
   const { user, loading } = useAuth()
   const router = useRouter()
   const queryClient = useQueryClient()
@@ -67,6 +71,7 @@ export default function ExpensesPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries(['expenses'])
+      queryClient.invalidateQueries(['dashboard'])
       setShowForm(false)
       setAiSuggestion(null)
       reset()
@@ -83,6 +88,7 @@ export default function ExpensesPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries(['expenses'])
+      queryClient.invalidateQueries(['dashboard'])
       setShowForm(false)
       setEditingExpense(null)
       setAiSuggestion(null)
@@ -99,6 +105,24 @@ export default function ExpensesPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries(['expenses'])
+      queryClient.invalidateQueries(['dashboard'])
+    }
+  })
+
+  const createCategoryMutation = useMutation({
+    mutationFn: async (categoryData) => {
+      const response = await fetchWithAuth('/api/categories', {
+        method: 'POST',
+        body: JSON.stringify(categoryData)
+      })
+      return response.json()
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries(['categories'])
+      setShowCreateCategory(false)
+      setNewCategoryName('')
+      // Auto-select the newly created category
+      setValue('categoryId', data.category.id)
     }
   })
 
@@ -109,7 +133,10 @@ export default function ExpensesPage() {
     reset,
     setValue
   } = useForm({
-    resolver: yupResolver(expenseSchema)
+    resolver: yupResolver(expenseSchema),
+    defaultValues: {
+      date: new Date()
+    }
   })
 
   const onSubmit = (data) => {
@@ -125,9 +152,16 @@ export default function ExpensesPage() {
     setValue('amount', expense.amount)
     setValue('categoryId', expense.category_id || expense.categoryId)
     setValue('note', expense.note || '')
-    setValue('date', expense.date.split('T')[0])
+    const expenseDate = new Date(expense.date)
+    setSelectedDate(expenseDate)
+    setValue('date', expenseDate)
     setShowForm(true)
     setAiSuggestion(null)
+  }
+
+  const handleDateChange = (date) => {
+    setSelectedDate(date)
+    setValue('date', date, { shouldValidate: true })
   }
 
   const handleDelete = (expenseId) => {
@@ -291,7 +325,18 @@ export default function ExpensesPage() {
                       </div>
 
                       <div className="space-y-2">
-                        <Label htmlFor="categoryId">Category</Label>
+                        <div className="flex items-center justify-between">
+                          <Label htmlFor="categoryId">Category</Label>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setShowCreateCategory(true)}
+                          >
+                            <Plus className="h-4 w-4 mr-1" />
+                            Create Category
+                          </Button>
+                        </div>
                         <Select
                           id="categoryId"
                           {...register('categoryId')}
@@ -329,7 +374,7 @@ export default function ExpensesPage() {
                           {isCategorizingAI ? (
                             <>
                               <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary mr-2"></div>
-                              AI
+                              Analyzing...
                             </>
                           ) : (
                             <>
@@ -355,10 +400,10 @@ export default function ExpensesPage() {
 
                     <div className="space-y-2">
                       <Label htmlFor="date">Date</Label>
-                      <Input
-                        id="date"
-                        type="date"
-                        {...register('date')}
+                      <DatePickerComponent
+                        selected={selectedDate}
+                        onChange={handleDateChange}
+                        placeholder="Select date"
                         className={errors.date ? 'border-destructive' : ''}
                       />
                       {errors.date && (
@@ -368,10 +413,14 @@ export default function ExpensesPage() {
 
                     <div className="flex space-x-2">
                       <Button type="submit" disabled={addExpenseMutation.isPending || updateExpenseMutation.isPending}>
-                        {(addExpenseMutation.isPending || updateExpenseMutation.isPending) 
-                          ? 'Saving...' 
-                          : editingExpense ? 'Update Expense' : 'Add Expense'
-                        }
+                        {(addExpenseMutation.isPending || updateExpenseMutation.isPending) ? (
+                          <>
+                            <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                            Saving...
+                          </>
+                        ) : (
+                          editingExpense ? 'Update Expense' : 'Add Expense'
+                        )}
                       </Button>
                       <Button
                         type="button"
@@ -387,6 +436,55 @@ export default function ExpensesPage() {
                       </Button>
                     </div>
                   </form>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* Create Category Modal */}
+            {showCreateCategory && (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Create New Category</CardTitle>
+                  <CardDescription>
+                    Add a new expense category
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="newCategoryName">Category Name</Label>
+                      <Input
+                        id="newCategoryName"
+                        placeholder="e.g., Food, Transport, Entertainment"
+                        value={newCategoryName}
+                        onChange={(e) => setNewCategoryName(e.target.value)}
+                      />
+                    </div>
+                    <div className="flex space-x-2">
+                      <Button
+                        onClick={() => createCategoryMutation.mutate({ name: newCategoryName })}
+                        disabled={!newCategoryName.trim() || createCategoryMutation.isPending}
+                      >
+                        {createCategoryMutation.isPending ? (
+                          <>
+                            <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                            Creating...
+                          </>
+                        ) : (
+                          'Create Category'
+                        )}
+                      </Button>
+                      <Button
+                        variant="outline"
+                        onClick={() => {
+                          setShowCreateCategory(false)
+                          setNewCategoryName('')
+                        }}
+                      >
+                        Cancel
+                      </Button>
+                    </div>
+                  </div>
                 </CardContent>
               </Card>
             )}

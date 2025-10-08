@@ -7,22 +7,94 @@ import { Button } from '@/components/ui/button'
 import { Sparkles, RefreshCw, TrendingUp, AlertCircle } from 'lucide-react'
 import { fetchWithAuth } from '@/lib/api-utils'
 
+// Fallback insights when AI model is unavailable
+function generateFallbackInsights(totalExpenses, totalIncome, balance, topCategory) {
+  const tips = []
+
+  // Tip 1: Based on balance
+  if (balance < 0) {
+    tips.push('🚨 Your expenses exceed your income. Consider reducing non-essential spending to avoid debt.')
+  } else if (balance < totalIncome * 0.2) {
+    tips.push('💡 You\'re saving less than 20% of your income. Try to increase your savings rate for better financial security.')
+  } else {
+    tips.push('✅ Great job maintaining a positive balance! Consider investing your surplus for long-term growth.')
+  }
+
+  // Tip 2: Based on top spending category
+  if (topCategory) {
+    const categoryName = topCategory[0]
+    const amount = topCategory[1]
+    const percentage = ((amount / totalExpenses) * 100).toFixed(1)
+
+    if (categoryName === 'Loan Return') {
+      tips.push(`📊 ${categoryName} accounts for ${percentage}% of your spending (PKR ${amount.toFixed(2)}). This is actually good - you're paying off debts! Keep this momentum going.`)
+    } else if (categoryName === 'Subscriptions') {
+      tips.push(`📊 ${categoryName} accounts for ${percentage}% of your spending (PKR ${amount.toFixed(2)}). Review your subscriptions and cancel any you don't use regularly.`)
+    } else if (categoryName === 'Medicine') {
+      tips.push(`📊 ${categoryName} accounts for ${percentage}% of your spending (PKR ${amount.toFixed(2)}). Health expenses are necessary, but consider generic alternatives where possible.`)
+    } else {
+      tips.push(`📊 ${categoryName} accounts for ${percentage}% of your spending (PKR ${amount.toFixed(2)}). Look for ways to optimize costs in this area.`)
+    }
+  }
+
+  // Tip 3: General saving tip
+  if (totalExpenses > 0) {
+    const savingGoal = (totalExpenses * 0.1).toFixed(2)
+    tips.push(`💰 Try to reduce your monthly expenses by 10% (PKR ${savingGoal}). Small changes like cooking at home or using public transport can make a big difference.`)
+  } else {
+    tips.push('📝 Start tracking your expenses regularly to identify spending patterns and saving opportunities.')
+  }
+
+  return tips.join('\n\n')
+}
+
 export default function AIInsights({ expenses, income }) {
   const [generateInsights, setGenerateInsights] = useState(false)
+  const [isRefreshing, setIsRefreshing] = useState(false)
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['ai-insights', expenses, income],
     queryFn: async () => {
-      const response = await fetchWithAuth('/api/ai/insights', {
-        method: 'POST',
-        body: JSON.stringify({ expenses, income }),
-      })
-      
-      if (!response.ok) {
-        throw new Error('Failed to generate insights')
+      try {
+        const response = await fetchWithAuth('/api/ai/insights', {
+          method: 'POST',
+          body: JSON.stringify({ expenses, income }),
+        })
+
+        if (!response.ok) {
+          // If the response is not ok, try to get the error message
+          const errorData = await response.json().catch(() => ({ error: 'Unknown error' }))
+          throw new Error(errorData.error || 'Failed to generate insights')
+        }
+
+        return response.json()
+      } catch (error) {
+        console.error('AI Insights Error:', error)
+        // Return fallback insights even if the request fails
+        const totalExpenses = expenses?.reduce((sum, exp) => sum + exp.amount, 0) || 0
+        const totalIncome = income?.reduce((sum, inc) => sum + inc.amount, 0) || 0
+        const balance = totalIncome - totalExpenses
+
+        const categorySpending = {}
+        expenses?.forEach(expense => {
+          const categoryName = expense.categories?.name || 'Other'
+          categorySpending[categoryName] = (categorySpending[categoryName] || 0) + expense.amount
+        })
+
+        const topCategory = Object.entries(categorySpending).sort((a, b) => b[1] - a[1])[0]
+
+        return {
+          insights: generateFallbackInsights(totalExpenses, totalIncome, balance, topCategory),
+          summary: {
+            totalExpenses,
+            totalIncome,
+            balance,
+            topCategory: topCategory?.[0] || 'N/A',
+            topCategoryAmount: topCategory?.[1] || 0,
+          },
+          fallback: true
+        }
       }
-      
-      return response.json()
     },
     enabled: generateInsights,
     staleTime: 1000 * 60 * 5, // Cache for 5 minutes
@@ -30,6 +102,15 @@ export default function AIInsights({ expenses, income }) {
 
   const handleGenerateInsights = () => {
     setGenerateInsights(true)
+  }
+
+  const handleRefreshInsights = async () => {
+    setIsRefreshing(true)
+    try {
+      await refetch()
+    } finally {
+      setIsRefreshing(false)
+    }
   }
 
   return (
@@ -52,7 +133,7 @@ export default function AIInsights({ expenses, income }) {
             <p className="text-sm text-muted-foreground mb-4">
               Let AI analyze your spending patterns and suggest ways to save money
             </p>
-            <Button 
+            <Button
               onClick={handleGenerateInsights}
               className="bg-purple-600 hover:bg-purple-700"
             >
@@ -60,11 +141,11 @@ export default function AIInsights({ expenses, income }) {
               Generate Insights
             </Button>
           </div>
-        ) : isLoading ? (
+        ) : (isLoading || isRefreshing) ? (
           <div className="text-center py-6">
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-600 mx-auto mb-4"></div>
             <p className="text-sm text-muted-foreground">
-              AI is analyzing your finances...
+              {isRefreshing ? 'Refreshing insights...' : 'AI is analyzing your finances...'}
             </p>
           </div>
         ) : error ? (
@@ -73,7 +154,7 @@ export default function AIInsights({ expenses, income }) {
             <p className="text-sm text-red-600 mb-4">
               {error.message || 'Failed to generate insights'}
             </p>
-            <Button 
+            <Button
               onClick={() => refetch()}
               variant="outline"
               size="sm"
@@ -91,7 +172,7 @@ export default function AIInsights({ expenses, income }) {
                 </p>
               </div>
             )}
-            
+
             <div className="prose prose-sm dark:prose-invert max-w-none">
               <div className="bg-white dark:bg-gray-800 rounded-lg p-4 whitespace-pre-line text-sm">
                 {data?.insights}
@@ -127,14 +208,24 @@ export default function AIInsights({ expenses, income }) {
               </div>
             )}
 
-            <Button 
-              onClick={() => refetch()}
+            <Button
+              onClick={handleRefreshInsights}
               variant="outline"
               size="sm"
               className="w-full mt-2"
+              disabled={isRefreshing}
             >
-              <RefreshCw className="mr-2 h-4 w-4" />
-              Refresh Insights
+              {isRefreshing ? (
+                <>
+                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary mr-2"></div>
+                  Refreshing...
+                </>
+              ) : (
+                <>
+                  <RefreshCw className="mr-2 h-4 w-4" />
+                  Refresh Insights
+                </>
+              )}
             </Button>
           </div>
         )}

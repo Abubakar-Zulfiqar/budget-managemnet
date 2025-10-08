@@ -22,30 +22,48 @@ export default function Dashboard() {
   const { user } = useAuth()
 
   // Fetch real data from APIs
-  const { data: dashboardData, isLoading } = useQuery({
+  const { data: dashboardData, isLoading, refetch } = useQuery({
     queryKey: ['dashboard', currentMonth.year, currentMonth.month],
     queryFn: async () => {
-      // Fetch current month data using authenticated fetch
-      const [incomesRes, expensesRes, savingsRes] = await Promise.all([
+      // Calculate previous month
+      const prevMonth = currentMonth.month === 0 ? 11 : currentMonth.month - 1
+      const prevYear = currentMonth.month === 0 ? currentMonth.year - 1 : currentMonth.year
+
+      // Fetch current month and previous month data
+      const [incomesRes, expensesRes, savingsRes, prevIncomesRes, prevExpensesRes] = await Promise.all([
         fetchWithAuth(`/api/income?month=${currentMonth.month + 1}&year=${currentMonth.year}`),
         fetchWithAuth(`/api/expenses?month=${currentMonth.month + 1}&year=${currentMonth.year}`),
-        fetchWithAuth('/api/savings')
+        fetchWithAuth('/api/savings'),
+        fetchWithAuth(`/api/income?month=${prevMonth + 1}&year=${prevYear}`),
+        fetchWithAuth(`/api/expenses?month=${prevMonth + 1}&year=${prevYear}`)
       ])
 
-      const [incomesData, expensesData, savingsData] = await Promise.all([
+      const [incomesData, expensesData, savingsData, prevIncomesData, prevExpensesData] = await Promise.all([
         incomesRes.json(),
         expensesRes.json(),
-        savingsRes.json()
+        savingsRes.json(),
+        prevIncomesRes.json(),
+        prevExpensesRes.json()
       ])
 
       const incomes = incomesData.incomes || []
       const expenses = expensesData.expenses || []
       const savings = savingsData.savings || []
+      const prevIncomes = prevIncomesData.incomes || []
+      const prevExpenses = prevExpensesData.expenses || []
 
       // Calculate totals
       const totalIncome = incomes.reduce((sum, income) => sum + income.amount, 0)
       const totalExpenses = expenses.reduce((sum, expense) => sum + expense.amount, 0)
       const remainingBalance = totalIncome - totalExpenses
+
+      // Calculate previous month totals
+      const prevTotalIncome = prevIncomes.reduce((sum, income) => sum + income.amount, 0)
+      const prevTotalExpenses = prevExpenses.reduce((sum, expense) => sum + expense.amount, 0)
+
+      // Calculate percentage changes
+      const incomeChange = prevTotalIncome > 0 ? ((totalIncome - prevTotalIncome) / prevTotalIncome) * 100 : 0
+      const expenseChange = prevTotalExpenses > 0 ? ((totalExpenses - prevTotalExpenses) / prevTotalExpenses) * 100 : 0
 
       // Group expenses by category
       const expensesByCategory = expenses.reduce((acc, expense) => {
@@ -93,9 +111,13 @@ export default function Dashboard() {
         savingsRate,
         recentTransactions,
         expenses,
-        incomes
+        incomes,
+        incomeChange,
+        expenseChange
       }
-    }
+    },
+    refetchOnWindowFocus: true,
+    staleTime: 30000 // 30 seconds
   })
 
   if (isLoading) {
@@ -119,7 +141,7 @@ export default function Dashboard() {
     )
   }
 
-  const { totalIncome, totalExpenses, remainingBalance, expensesByCategory, savingsRate, recentTransactions, expenses, incomes } = dashboardData
+  const { totalIncome, totalExpenses, remainingBalance, expensesByCategory, savingsRate, recentTransactions, expenses, incomes, incomeChange, expenseChange } = dashboardData
 
   return (
     <div className="space-y-6">
@@ -152,7 +174,7 @@ export default function Dashboard() {
           <CardContent>
             <div className="text-2xl font-bold text-green-600">{formatCurrency(totalIncome)}</div>
             <p className="text-xs text-muted-foreground">
-              +12% from last month
+              {incomeChange > 0 ? '+' : ''}{Math.round(incomeChange)}% from last month
             </p>
           </CardContent>
         </Card>
@@ -165,7 +187,7 @@ export default function Dashboard() {
           <CardContent>
             <div className="text-2xl font-bold text-red-600">{formatCurrency(totalExpenses)}</div>
             <p className="text-xs text-muted-foreground">
-              +5% from last month
+              {expenseChange > 0 ? '+' : ''}{Math.round(expenseChange)}% from last month
             </p>
           </CardContent>
         </Card>

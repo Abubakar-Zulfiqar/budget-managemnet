@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Settings, User, Moon, Sun, Bell, Shield, Trash2 } from 'lucide-react'
+import { fetchWithAuth } from '@/lib/api-utils'
 
 export default function SettingsPage() {
   const { user, signOut, loading } = useAuth()
@@ -30,6 +31,53 @@ export default function SettingsPage() {
       // Implement account deletion logic
       alert('Account deletion functionality will be implemented')
     }
+  }
+
+  const handleDataExport = async () => {
+    try {
+      // Fetch all user data
+      const [incomesRes, expensesRes, categoriesRes] = await Promise.all([
+        fetchWithAuth('/api/income'),
+        fetchWithAuth('/api/expenses'),
+        fetchWithAuth('/api/categories')
+      ])
+
+      const [incomesData, expensesData, categoriesData] = await Promise.all([
+        incomesRes.json(),
+        expensesRes.json(),
+        categoriesRes.json()
+      ])
+
+      // Create export data
+      const exportData = {
+        user: {
+          email: user.email,
+          exportDate: new Date().toISOString()
+        },
+        incomes: incomesData.incomes || [],
+        expenses: expensesData.expenses || [],
+        categories: categoriesData.categories || []
+      }
+
+      // Create and download JSON file
+      const dataStr = JSON.stringify(exportData, null, 2)
+      const dataBlob = new Blob([dataStr], { type: 'application/json' })
+      const url = URL.createObjectURL(dataBlob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `budget-export-${new Date().toISOString().split('T')[0]}.json`
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+      URL.revokeObjectURL(url)
+    } catch (error) {
+      console.error('Export failed:', error)
+      alert('Failed to export data. Please try again.')
+    }
+  }
+
+  const handleEnable2FA = () => {
+    alert('Two-Factor Authentication setup will be implemented in a future update.')
   }
 
   if (loading) {
@@ -170,7 +218,11 @@ export default function SettingsPage() {
                       Download all your data in a portable format
                     </p>
                   </div>
-                  <Button variant="outline" size="sm">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleDataExport}
+                  >
                     Export Data
                   </Button>
                 </div>
@@ -181,7 +233,11 @@ export default function SettingsPage() {
                       Add an extra layer of security to your account
                     </p>
                   </div>
-                  <Button variant="outline" size="sm">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleEnable2FA}
+                  >
                     Enable 2FA
                   </Button>
                 </div>

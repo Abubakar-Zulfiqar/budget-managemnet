@@ -15,6 +15,7 @@ import { Label } from '@/components/ui/label'
 import { Plus, Edit, Trash2, DollarSign } from 'lucide-react'
 import { formatCurrency, formatDate } from '@/lib/utils'
 import { fetchWithAuth } from '@/lib/api-utils'
+import { DatePickerComponent } from '@/components/ui/date-picker'
 
 const incomeSchema = yup.object({
   amount: yup.number().positive('Amount must be positive').required('Amount is required'),
@@ -25,6 +26,7 @@ const incomeSchema = yup.object({
 export default function IncomePage() {
   const [showForm, setShowForm] = useState(false)
   const [editingIncome, setEditingIncome] = useState(null)
+  const [selectedDate, setSelectedDate] = useState(new Date())
   const { user, loading } = useAuth()
   const router = useRouter()
   const queryClient = useQueryClient()
@@ -54,6 +56,7 @@ export default function IncomePage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries(['incomes'])
+      queryClient.invalidateQueries(['dashboard'])
       setShowForm(false)
       reset()
     }
@@ -69,6 +72,7 @@ export default function IncomePage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries(['incomes'])
+      queryClient.invalidateQueries(['dashboard'])
       setShowForm(false)
       setEditingIncome(null)
       reset()
@@ -84,6 +88,7 @@ export default function IncomePage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries(['incomes'])
+      queryClient.invalidateQueries(['dashboard'])
     }
   })
 
@@ -94,7 +99,10 @@ export default function IncomePage() {
     reset,
     setValue
   } = useForm({
-    resolver: yupResolver(incomeSchema)
+    resolver: yupResolver(incomeSchema),
+    defaultValues: {
+      date: new Date()
+    }
   })
 
   const onSubmit = (data) => {
@@ -109,8 +117,15 @@ export default function IncomePage() {
     setEditingIncome(income)
     setValue('amount', income.amount)
     setValue('source', income.source)
-    setValue('date', income.date.split('T')[0])
+    const incomeDate = new Date(income.date)
+    setSelectedDate(incomeDate)
+    setValue('date', incomeDate)
     setShowForm(true)
+  }
+
+  const handleDateChange = (date) => {
+    setSelectedDate(date)
+    setValue('date', date, { shouldValidate: true })
   }
 
   const handleDelete = (incomeId) => {
@@ -242,10 +257,10 @@ export default function IncomePage() {
 
                     <div className="space-y-2">
                       <Label htmlFor="date">Date</Label>
-                      <Input
-                        id="date"
-                        type="date"
-                        {...register('date')}
+                      <DatePickerComponent
+                        selected={selectedDate}
+                        onChange={handleDateChange}
+                        placeholder="Select date"
                         className={errors.date ? 'border-destructive' : ''}
                       />
                       {errors.date && (
@@ -255,10 +270,14 @@ export default function IncomePage() {
 
                     <div className="flex space-x-2">
                       <Button type="submit" disabled={addIncomeMutation.isPending || updateIncomeMutation.isPending}>
-                        {(addIncomeMutation.isPending || updateIncomeMutation.isPending)
-                          ? 'Saving...' 
-                          : editingIncome ? 'Update Income' : 'Add Income'
-                        }
+                        {(addIncomeMutation.isPending || updateIncomeMutation.isPending) ? (
+                          <>
+                            <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                            Saving...
+                          </>
+                        ) : (
+                          editingIncome ? 'Update Income' : 'Add Income'
+                        )}
                       </Button>
                       <Button
                         type="button"

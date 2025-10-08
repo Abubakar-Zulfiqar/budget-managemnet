@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select } from '@/components/ui/select'
+import { DatePickerComponent } from '@/components/ui/date-picker'
 import { X, DollarSign, TrendingDown } from 'lucide-react'
 import { fetchWithAuth } from '@/lib/api-utils'
 
@@ -33,6 +34,7 @@ const transactionSchema = yup.object({
 export default function QuickAddTransaction({ onClose }) {
   const queryClient = useQueryClient()
   const [transactionType, setTransactionType] = useState('expense')
+  const [selectedDate, setSelectedDate] = useState(new Date())
 
   const { data: categories } = useQuery({
     queryKey: ['categories'],
@@ -47,7 +49,7 @@ export default function QuickAddTransaction({ onClose }) {
   const addTransactionMutation = useMutation({
     mutationFn: async (data) => {
       const endpoint = data.type === 'income' ? '/api/income' : '/api/expenses'
-      const payload = data.type === 'income' 
+      const payload = data.type === 'income'
         ? { amount: data.amount, source: data.source, date: data.date }
         : { amount: data.amount, categoryId: data.categoryId, note: data.note, date: data.date }
 
@@ -55,12 +57,12 @@ export default function QuickAddTransaction({ onClose }) {
         method: 'POST',
         body: JSON.stringify(payload)
       })
-      
+
       if (!response.ok) {
         const error = await response.json()
         throw new Error(error.error || 'Failed to add transaction')
       }
-      
+
       return response.json()
     },
     onSuccess: (data, variables) => {
@@ -86,7 +88,7 @@ export default function QuickAddTransaction({ onClose }) {
     resolver: yupResolver(transactionSchema),
     defaultValues: {
       type: 'expense',
-      date: new Date().toISOString().split('T')[0]
+      date: new Date()
     }
   })
 
@@ -95,6 +97,11 @@ export default function QuickAddTransaction({ onClose }) {
   const handleTypeChange = (type) => {
     setTransactionType(type)
     setValue('type', type, { shouldValidate: true })
+  }
+
+  const handleDateChange = (date) => {
+    setSelectedDate(date)
+    setValue('date', date, { shouldValidate: true })
   }
 
   const onSubmit = (data) => {
@@ -218,10 +225,10 @@ export default function QuickAddTransaction({ onClose }) {
             {/* Date */}
             <div className="space-y-2">
               <Label htmlFor="date">Date</Label>
-              <Input
-                id="date"
-                type="date"
-                {...register('date')}
+              <DatePickerComponent
+                selected={selectedDate}
+                onChange={handleDateChange}
+                placeholder="Select date"
                 className={errors.date ? 'border-destructive' : ''}
               />
               {errors.date && (
@@ -230,8 +237,8 @@ export default function QuickAddTransaction({ onClose }) {
             </div>
 
             <div className="flex space-x-2">
-              <Button 
-                type="submit" 
+              <Button
+                type="submit"
                 className="flex-1"
                 disabled={addTransactionMutation.isPending}
               >

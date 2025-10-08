@@ -150,7 +150,14 @@ export default function CategoriesPage() {
 
                     <div className="flex space-x-2">
                       <Button type="submit" disabled={addCategoryMutation.isPending}>
-                        {addCategoryMutation.isPending ? 'Saving...' : editingCategory ? 'Update' : 'Add Category'}
+                        {addCategoryMutation.isPending ? (
+                          <>
+                            <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                            Saving...
+                          </>
+                        ) : (
+                          editingCategory ? 'Update' : 'Add Category'
+                        )}
                       </Button>
                       <Button
                         type="button"

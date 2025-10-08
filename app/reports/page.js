@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Select } from '@/components/ui/select'
 import { Download, Upload, BarChart3, PieChart, TrendingUp } from 'lucide-react'
 import { formatCurrency, getCurrentMonth } from '@/lib/utils'
+import { fetchWithAuth } from '@/lib/api-utils'
 import { PieChart as RechartsPieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from 'recharts'
 import * as XLSX from 'xlsx'
 import Papa from 'papaparse'
@@ -32,10 +33,10 @@ export default function ReportsPage() {
     queryKey: ['reports', selectedYear, selectedMonth],
     queryFn: async () => {
       const [incomesRes, expensesRes] = await Promise.all([
-        fetch(`/api/income?month=${selectedMonth}&year=${selectedYear}`),
-        fetch(`/api/expenses?month=${selectedMonth}&year=${selectedYear}`)
+        fetchWithAuth(`/api/income?month=${selectedMonth}&year=${selectedYear}`),
+        fetchWithAuth(`/api/expenses?month=${selectedMonth}&year=${selectedYear}`)
       ])
-      
+
       const [incomesData, expensesData] = await Promise.all([
         incomesRes.json(),
         expensesRes.json()
@@ -51,7 +52,7 @@ export default function ReportsPage() {
 
       // Group expenses by category
       const expensesByCategory = expenses.reduce((acc, expense) => {
-        const category = expense.category?.name || 'Uncategorized'
+        const category = expense.categories?.name || 'Uncategorized'
         if (!acc[category]) {
           acc[category] = 0
         }
@@ -82,7 +83,7 @@ export default function ReportsPage() {
     const csvData = [
       ['Type', 'Amount', 'Description', 'Date'],
       ...reportData.incomes.map(income => ['Income', income.amount, income.source, income.date]),
-      ...reportData.expenses.map(expense => ['Expense', expense.amount, expense.category?.name || 'Uncategorized', expense.date])
+      ...reportData.expenses.map(expense => ['Expense', expense.amount, expense.categories?.name || 'Uncategorized', expense.date])
     ]
 
     const csv = Papa.unparse(csvData)
@@ -101,13 +102,13 @@ export default function ReportsPage() {
     const wsData = [
       ['Type', 'Amount', 'Description', 'Date'],
       ...reportData.incomes.map(income => ['Income', income.amount, income.source, income.date]),
-      ...reportData.expenses.map(expense => ['Expense', expense.amount, expense.category?.name || 'Uncategorized', expense.date])
+      ...reportData.expenses.map(expense => ['Expense', expense.amount, expense.categories?.name || 'Uncategorized', expense.date])
     ]
 
     const ws = XLSX.utils.aoa_to_sheet(wsData)
     const wb = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(wb, ws, 'Budget Report')
-    
+
     XLSX.writeFile(wb, `budget-report-${selectedYear}-${selectedMonth}.xlsx`)
   }
 
@@ -118,7 +119,7 @@ export default function ReportsPage() {
     const reader = new FileReader()
     reader.onload = (e) => {
       const data = e.target.result
-      
+
       if (file.name.endsWith('.csv')) {
         Papa.parse(data, {
           header: true,
@@ -303,7 +304,7 @@ export default function ReportsPage() {
                     </CardHeader>
                     <CardContent>
                       <div className="text-2xl font-bold text-purple-600">
-                        {reportData?.totalIncome > 0 
+                        {reportData?.totalIncome > 0
                           ? `${Math.round(((reportData?.balance || 0) / reportData.totalIncome) * 100)}%`
                           : '0%'
                         }
@@ -324,25 +325,34 @@ export default function ReportsPage() {
                     </CardHeader>
                     <CardContent>
                       <div className="h-[300px]">
-                        <ResponsiveContainer width="100%" height="100%">
-                          <RechartsPieChart>
-                            <Pie
-                              data={reportData?.categoryData || []}
-                              cx="50%"
-                              cy="50%"
-                              labelLine={false}
-                              label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
-                              outerRadius={80}
-                              fill="#8884d8"
-                              dataKey="value"
-                            >
-                              {(reportData?.categoryData || []).map((entry, index) => (
-                                <Cell key={`cell-${index}`} fill={entry.color} />
-                              ))}
-                            </Pie>
-                            <Tooltip formatter={(value) => formatCurrency(value)} />
-                          </RechartsPieChart>
-                        </ResponsiveContainer>
+                        {reportData?.categoryData && reportData.categoryData.length > 0 ? (
+                          <ResponsiveContainer width="100%" height="100%">
+                            <RechartsPieChart>
+                              <Pie
+                                data={reportData.categoryData}
+                                cx="50%"
+                                cy="50%"
+                                labelLine={false}
+                                label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                                outerRadius={80}
+                                fill="#8884d8"
+                                dataKey="value"
+                              >
+                                {reportData.categoryData.map((entry, index) => (
+                                  <Cell key={`cell-${index}`} fill={entry.color} />
+                                ))}
+                              </Pie>
+                              <Tooltip formatter={(value) => formatCurrency(value)} />
+                            </RechartsPieChart>
+                          </ResponsiveContainer>
+                        ) : (
+                          <div className="flex items-center justify-center h-full text-muted-foreground">
+                            <div className="text-center">
+                              <p className="text-lg font-medium">No expenses data</p>
+                              <p className="text-sm">Add some expenses to see the breakdown</p>
+                            </div>
+                          </div>
+                        )}
                       </div>
                     </CardContent>
                   </Card>
@@ -354,18 +364,27 @@ export default function ReportsPage() {
                     </CardHeader>
                     <CardContent>
                       <div className="h-[300px]">
-                        <ResponsiveContainer width="100%" height="100%">
-                          <BarChart data={[
-                            { name: 'Income', value: reportData?.totalIncome || 0, fill: '#22c55e' },
-                            { name: 'Expenses', value: reportData?.totalExpenses || 0, fill: '#ef4444' }
-                          ]}>
-                            <CartesianGrid strokeDasharray="3 3" />
-                            <XAxis dataKey="name" />
-                            <YAxis tickFormatter={(value) => formatCurrency(value)} />
-                            <Tooltip formatter={(value) => formatCurrency(value)} />
-                            <Bar dataKey="value" />
-                          </BarChart>
-                        </ResponsiveContainer>
+                        {(reportData?.totalIncome > 0 || reportData?.totalExpenses > 0) ? (
+                          <ResponsiveContainer width="100%" height="100%">
+                            <BarChart data={[
+                              { name: 'Income', value: reportData?.totalIncome || 0, fill: '#22c55e' },
+                              { name: 'Expenses', value: reportData?.totalExpenses || 0, fill: '#ef4444' }
+                            ]}>
+                              <CartesianGrid strokeDasharray="3 3" />
+                              <XAxis dataKey="name" />
+                              <YAxis tickFormatter={(value) => formatCurrency(value)} />
+                              <Tooltip formatter={(value) => formatCurrency(value)} />
+                              <Bar dataKey="value" />
+                            </BarChart>
+                          </ResponsiveContainer>
+                        ) : (
+                          <div className="flex items-center justify-center h-full text-muted-foreground">
+                            <div className="text-center">
+                              <p className="text-lg font-medium">No financial data</p>
+                              <p className="text-sm">Add income and expenses to see the comparison</p>
+                            </div>
+                          </div>
+                        )}
                       </div>
                     </CardContent>
                   </Card>
