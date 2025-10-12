@@ -53,6 +53,15 @@ export const AuthProvider = ({ children }) => {
 
   const signOut = async () => {
     const { error } = await supabase.auth.signOut()
+
+    // Clear all cached data when user logs out
+    if (typeof window !== 'undefined') {
+      // Clear React Query cache
+      window.localStorage.removeItem('REACT_QUERY_OFFLINE_CACHE')
+      // Reload the page to clear all in-memory state
+      window.location.href = '/'
+    }
+
     return { error }
   }
 

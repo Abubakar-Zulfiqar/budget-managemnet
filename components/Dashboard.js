@@ -22,7 +22,7 @@ export default function Dashboard() {
   const { user } = useAuth()
 
   // Fetch real data from APIs
-  const { data: dashboardData, isLoading, refetch } = useQuery({
+  const { data: dashboardData, isLoading, isFetching, refetch } = useQuery({
     queryKey: ['dashboard', currentMonth.year, currentMonth.month],
     queryFn: async () => {
       // Calculate previous month
@@ -187,10 +187,19 @@ export default function Dashboard() {
             <TrendingUp className="h-4 w-4 text-green-600" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-green-600">{formatCurrency(totalIncome)}</div>
-            <p className="text-xs text-muted-foreground">
-              {incomeChange > 0 ? '+' : ''}{Math.round(incomeChange)}% from last month
-            </p>
+            {isFetching ? (
+              <div className="space-y-2">
+                <div className="h-8 bg-muted animate-pulse rounded w-24"></div>
+                <div className="h-3 bg-muted animate-pulse rounded w-32"></div>
+              </div>
+            ) : (
+              <>
+                <div className="text-2xl font-bold text-green-600">{formatCurrency(totalIncome)}</div>
+                <p className="text-xs text-muted-foreground">
+                  {incomeChange > 0 ? '+' : ''}{Math.round(incomeChange)}% from last month
+                </p>
+              </>
+            )}
           </CardContent>
         </Card>
 
@@ -200,10 +209,19 @@ export default function Dashboard() {
             <TrendingDown className="h-4 w-4 text-red-600" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-red-600">{formatCurrency(totalExpenses)}</div>
-            <p className="text-xs text-muted-foreground">
-              {expenseChange > 0 ? '+' : ''}{Math.round(expenseChange)}% from last month
-            </p>
+            {isFetching ? (
+              <div className="space-y-2">
+                <div className="h-8 bg-muted animate-pulse rounded w-24"></div>
+                <div className="h-3 bg-muted animate-pulse rounded w-32"></div>
+              </div>
+            ) : (
+              <>
+                <div className="text-2xl font-bold text-red-600">{formatCurrency(totalExpenses)}</div>
+                <p className="text-xs text-muted-foreground">
+                  {expenseChange > 0 ? '+' : ''}{Math.round(expenseChange)}% from last month
+                </p>
+              </>
+            )}
           </CardContent>
         </Card>
 
@@ -213,10 +231,19 @@ export default function Dashboard() {
             <DollarSign className="h-4 w-4 text-blue-600" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-blue-600">{formatCurrency(remainingBalance)}</div>
-            <p className="text-xs text-muted-foreground">
-              Available to save
-            </p>
+            {isFetching ? (
+              <div className="space-y-2">
+                <div className="h-8 bg-muted animate-pulse rounded w-24"></div>
+                <div className="h-3 bg-muted animate-pulse rounded w-32"></div>
+              </div>
+            ) : (
+              <>
+                <div className="text-2xl font-bold text-blue-600">{formatCurrency(remainingBalance)}</div>
+                <p className="text-xs text-muted-foreground">
+                  Available to save
+                </p>
+              </>
+            )}
           </CardContent>
         </Card>
 
@@ -226,43 +253,70 @@ export default function Dashboard() {
             <Target className="h-4 w-4 text-purple-600" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-purple-600">{savingsRate}%</div>
-            <p className="text-xs text-muted-foreground">
-              of income saved
-            </p>
+            {isFetching ? (
+              <div className="space-y-2">
+                <div className="h-8 bg-muted animate-pulse rounded w-24"></div>
+                <div className="h-3 bg-muted animate-pulse rounded w-32"></div>
+              </div>
+            ) : (
+              <>
+                <div className="text-2xl font-bold text-purple-600">{savingsRate}%</div>
+                <p className="text-xs text-muted-foreground">
+                  of income saved
+                </p>
+              </>
+            )}
           </CardContent>
         </Card>
       </div>
 
       {/* Loans Summary Cards */}
-      {(totalLoansGiven > 0 || totalLoansTaken > 0) && (
+      {(isFetching || totalLoansGiven > 0 || totalLoansTaken > 0) && (
         <div className="grid gap-4 md:grid-cols-2">
-          {totalLoansGiven > 0 && (
+          {(isFetching || totalLoansGiven > 0) && (
             <Card className="border-green-200 dark:border-green-900">
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-sm font-medium">Loans Given</CardTitle>
                 <HandCoins className="h-4 w-4 text-green-600" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold text-green-600">{formatCurrency(totalLoansGiven)}</div>
-                <p className="text-xs text-muted-foreground">
-                  Amount to receive back
-                </p>
+                {isFetching ? (
+                  <div className="space-y-2">
+                    <div className="h-8 bg-muted animate-pulse rounded w-24"></div>
+                    <div className="h-3 bg-muted animate-pulse rounded w-32"></div>
+                  </div>
+                ) : (
+                  <>
+                    <div className="text-2xl font-bold text-green-600">{formatCurrency(totalLoansGiven)}</div>
+                    <p className="text-xs text-muted-foreground">
+                      Amount to receive back
+                    </p>
+                  </>
+                )}
               </CardContent>
             </Card>
           )}
 
-          {totalLoansTaken > 0 && (
+          {(isFetching || totalLoansTaken > 0) && (
             <Card className="border-orange-200 dark:border-orange-900">
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-sm font-medium">Loans Taken</CardTitle>
                 <HandCoins className="h-4 w-4 text-orange-600" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold text-orange-600">{formatCurrency(totalLoansTaken)}</div>
-                <p className="text-xs text-muted-foreground">
-                  Amount to pay back
-                </p>
+                {isFetching ? (
+                  <div className="space-y-2">
+                    <div className="h-8 bg-muted animate-pulse rounded w-24"></div>
+                    <div className="h-3 bg-muted animate-pulse rounded w-32"></div>
+                  </div>
+                ) : (
+                  <>
+                    <div className="text-2xl font-bold text-orange-600">{formatCurrency(totalLoansTaken)}</div>
+                    <p className="text-xs text-muted-foreground">
+                      Amount to pay back
+                    </p>
+                  </>
+                )}
               </CardContent>
             </Card>
           )}
