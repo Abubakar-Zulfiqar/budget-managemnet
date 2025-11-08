@@ -9,7 +9,6 @@ import { formatCurrency, getCurrentMonth } from '@/lib/utils'
 import { useAuth } from '@/contexts/AuthContext'
 import { supabase } from '@/lib/supabase'
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from 'recharts'
-import AIInsights from '@/components/AIInsights'
 import QuickAddTransaction from '@/components/QuickAddTransaction'
 import { fetchWithAuth } from '@/lib/api-utils'
 
@@ -350,9 +349,6 @@ export default function Dashboard() {
           )}
         </div>
       )}
-
-      {/* AI Insights */}
-      <AIInsights expenses={expenses} income={incomes} />
 
       {/* Charts */}
       <div className="grid gap-4 md:grid-cols-2">

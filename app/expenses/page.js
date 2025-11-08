@@ -14,7 +14,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select } from '@/components/ui/select'
 import { DatePickerComponent } from '@/components/ui/date-picker'
-import { Plus, Edit, Trash2, TrendingDown, Sparkles } from 'lucide-react'
+import { Plus, Edit, Trash2, TrendingDown } from 'lucide-react'
 import { formatCurrency, formatDate } from '@/lib/utils'
 import { fetchWithAuth } from '@/lib/api-utils'
 
@@ -28,8 +28,6 @@ const expenseSchema = yup.object({
 export default function ExpensesPage() {
   const [showForm, setShowForm] = useState(false)
   const [editingExpense, setEditingExpense] = useState(null)
-  const [aiSuggestion, setAiSuggestion] = useState(null)
-  const [isCategorizingAI, setIsCategorizingAI] = useState(false)
   const [showCreateCategory, setShowCreateCategory] = useState(false)
   const [newCategoryName, setNewCategoryName] = useState('')
   const [selectedDate, setSelectedDate] = useState(new Date())
@@ -73,7 +71,6 @@ export default function ExpensesPage() {
       queryClient.invalidateQueries(['expenses'])
       queryClient.invalidateQueries(['dashboard'])
       setShowForm(false)
-      setAiSuggestion(null)
       reset()
     }
   })
@@ -91,7 +88,6 @@ export default function ExpensesPage() {
       queryClient.invalidateQueries(['dashboard'])
       setShowForm(false)
       setEditingExpense(null)
-      setAiSuggestion(null)
       reset()
     }
   })
@@ -156,7 +152,6 @@ export default function ExpensesPage() {
     setSelectedDate(expenseDate)
     setValue('date', expenseDate)
     setShowForm(true)
-    setAiSuggestion(null)
   }
 
   const handleDateChange = (date) => {
@@ -167,53 +162,6 @@ export default function ExpensesPage() {
   const handleDelete = (expenseId) => {
     if (confirm('Are you sure you want to delete this expense?')) {
       deleteExpenseMutation.mutate(expenseId)
-    }
-  }
-
-  const handleAISuggestCategory = async () => {
-    const note = document.getElementById('note')?.value
-    if (!note || note.trim() === '') {
-      alert('Please enter a note/description first so AI can suggest a category')
-      return
-    }
-
-    setIsCategorizingAI(true)
-    setAiSuggestion(null)
-
-    try {
-      const categoryNames = categories?.map(cat => cat.name) || []
-      const response = await fetch('/api/ai/categorize', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          text: note,
-          categories: categoryNames.length > 0 ? categoryNames : undefined
-        })
-      })
-
-      const data = await response.json()
-
-      if (response.ok) {
-        setAiSuggestion(data)
-        // Auto-select the suggested category
-        if (data.category && categories) {
-          const matchedCategory = categories.find(
-            cat => cat.name.toLowerCase() === data.category.toLowerCase()
-          )
-          if (matchedCategory) {
-            setValue('categoryId', matchedCategory.id)
-          }
-        }
-      } else if (data.loading) {
-        alert('AI model is warming up. Please try again in a few seconds.')
-      } else {
-        alert('Failed to get AI suggestion: ' + (data.error || 'Unknown error'))
-      }
-    } catch (error) {
-      console.error('Error getting AI suggestion:', error)
-      alert('Failed to get AI suggestion. Please try again.')
-    } finally {
-      setIsCategorizingAI(false)
     }
   }
 
@@ -327,15 +275,6 @@ export default function ExpensesPage() {
                       <div className="space-y-2">
                         <div className="flex items-center justify-between">
                           <Label htmlFor="categoryId">Category</Label>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => setShowCreateCategory(true)}
-                          >
-                            <Plus className="h-4 w-4 mr-1" />
-                            Create Category
-                          </Button>
                         </div>
                         <Select
                           id="categoryId"
@@ -357,45 +296,11 @@ export default function ExpensesPage() {
 
                     <div className="space-y-2">
                       <Label htmlFor="note">Note (Optional)</Label>
-                      <div className="flex gap-2">
-                        <Input
-                          id="note"
-                          placeholder="Add a note about this expense (e.g., 'Lunch at restaurant')"
-                          {...register('note')}
-                          className="flex-1"
-                        />
-                        <Button
-                          type="button"
-                          variant="outline"
-                          onClick={handleAISuggestCategory}
-                          disabled={isCategorizingAI}
-                          title="AI will suggest a category based on your note"
-                        >
-                          {isCategorizingAI ? (
-                            <>
-                              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary mr-2"></div>
-                              Analyzing...
-                            </>
-                          ) : (
-                            <>
-                              <Sparkles className="h-4 w-4 mr-2" />
-                              AI
-                            </>
-                          )}
-                        </Button>
-                      </div>
-                      {aiSuggestion && (
-                        <div className="bg-purple-50 dark:bg-purple-900/20 border border-purple-200 dark:border-purple-800 rounded-lg p-3">
-                          <p className="text-sm text-purple-900 dark:text-purple-100">
-                            ✨ AI suggests: <strong>{aiSuggestion.category}</strong> ({(aiSuggestion.confidence * 100).toFixed(0)}% confident)
-                          </p>
-                          {aiSuggestion.suggestions && aiSuggestion.suggestions.length > 1 && (
-                            <p className="text-xs text-purple-700 dark:text-purple-300 mt-1">
-                              Other options: {aiSuggestion.suggestions.slice(1).map(s => s.category).join(', ')}
-                            </p>
-                          )}
-                        </div>
-                      )}
+                      <Input
+                        id="note"
+                        placeholder="Add a note about this expense (e.g., 'Lunch at restaurant')"
+                        {...register('note')}
+                      />
                     </div>
 
                     <div className="space-y-2">
@@ -428,7 +333,6 @@ export default function ExpensesPage() {
                         onClick={() => {
                           setShowForm(false)
                           setEditingExpense(null)
-                          setAiSuggestion(null)
                           reset()
                         }}
                       >
