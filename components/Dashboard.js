@@ -115,6 +115,9 @@ export default function Dashboard() {
         .filter(l => l.loan_type === 'taken')
         .reduce((sum, l) => sum + parseFloat(l.remaining_amount), 0)
 
+      // Calculate net position: Balance + Money to Receive - Money to Pay
+      const netPosition = remainingBalance + totalLoansGiven - totalLoansTaken
+
       return {
         totalIncome,
         totalExpenses,
@@ -128,6 +131,7 @@ export default function Dashboard() {
         expenseChange,
         totalLoansGiven,
         totalLoansTaken,
+        netPosition,
         loans
       }
     },
@@ -138,8 +142,8 @@ export default function Dashboard() {
   if (isLoading) {
     return (
       <div className="space-y-6">
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-          {[...Array(4)].map((_, i) => (
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+          {[...Array(5)].map((_, i) => (
             <Card key={i}>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <div className="h-4 bg-muted animate-pulse rounded w-24"></div>
@@ -156,7 +160,7 @@ export default function Dashboard() {
     )
   }
 
-  const { totalIncome, totalExpenses, remainingBalance, expensesByCategory, savingsRate, recentTransactions, expenses, incomes, incomeChange, expenseChange, totalLoansGiven, totalLoansTaken } = dashboardData
+  const { totalIncome, totalExpenses, remainingBalance, expensesByCategory, savingsRate, recentTransactions, expenses, incomes, incomeChange, expenseChange, totalLoansGiven, totalLoansTaken, netPosition } = dashboardData
 
   return (
     <div className="space-y-6">
@@ -180,7 +184,7 @@ export default function Dashboard() {
       )}
 
       {/* Stats Cards */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Total Income</CardTitle>
@@ -240,7 +244,31 @@ export default function Dashboard() {
               <>
                 <div className="text-2xl font-bold text-blue-600">{formatCurrency(remainingBalance)}</div>
                 <p className="text-xs text-muted-foreground">
-                  Available to save
+                  Income - Expenses
+                </p>
+              </>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="border-amber-200 dark:border-amber-900">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Net Position</CardTitle>
+            <Target className="h-4 w-4 text-amber-600" />
+          </CardHeader>
+          <CardContent>
+            {isFetching ? (
+              <div className="space-y-2">
+                <div className="h-8 bg-muted animate-pulse rounded w-24"></div>
+                <div className="h-3 bg-muted animate-pulse rounded w-32"></div>
+              </div>
+            ) : (
+              <>
+                <div className={`text-2xl font-bold ${netPosition >= 0 ? 'text-amber-600' : 'text-red-600'}`}>
+                  {formatCurrency(netPosition)}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Including loans
                 </p>
               </>
             )}

@@ -2,7 +2,7 @@ import { createClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
 
 // GET all payments for a specific loan
-export async function GET(request, { params }) {
+export async function GET(request, context) {
     try {
         const authHeader = request.headers.get('authorization')
         if (!authHeader) {
@@ -30,7 +30,7 @@ export async function GET(request, { params }) {
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
         }
 
-        const { id: loanId } = params
+        const { id: loanId } = await context.params
 
         // Verify loan ownership
         const { data: loan, error: loanError } = await supabase
@@ -60,7 +60,7 @@ export async function GET(request, { params }) {
 }
 
 // POST create new loan payment
-export async function POST(request, { params }) {
+export async function POST(request, context) {
     try {
         const authHeader = request.headers.get('authorization')
         if (!authHeader) {
@@ -88,9 +88,25 @@ export async function POST(request, { params }) {
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
         }
 
-        const { id: loanId } = params
+        const { id: loanId } = await context.params
         const body = await request.json()
         const { amount, paymentDate, note } = body
+
+        // Validate required fields
+        if (!amount) {
+            return NextResponse.json(
+                { error: 'Missing required field: amount' },
+                { status: 400 }
+            )
+        }
+
+        // Validate amount is positive
+        if (amount <= 0) {
+            return NextResponse.json(
+                { error: 'Payment amount must be greater than 0' },
+                { status: 400 }
+            )
+        }
 
         // Verify loan ownership and get loan details
         const { data: loan, error: loanError } = await supabase

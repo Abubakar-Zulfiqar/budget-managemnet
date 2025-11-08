@@ -2,14 +2,14 @@ import { NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
 import { getUser } from '@/lib/api-utils'
 
-export async function PUT(request, { params }) {
+export async function PUT(request, context) {
   try {
     const user = await getUser(request)
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    const { id } = params
+    const { id } = await context.params
     const { amount, categoryId, note, date } = await request.json()
 
     // First verify the expense belongs to the user
@@ -51,14 +51,14 @@ export async function PUT(request, { params }) {
   }
 }
 
-export async function DELETE(request, { params }) {
+export async function DELETE(request, context) {
   try {
     const user = await getUser(request)
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    const { id } = params
+    const { id } = await context.params
 
     // First verify the expense belongs to the user
     const { data: existingExpense } = await supabase

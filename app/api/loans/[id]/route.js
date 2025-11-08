@@ -2,7 +2,7 @@ import { createClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
 
 // PUT update loan
-export async function PUT(request, { params }) {
+export async function PUT(request, context) {
     try {
         const authHeader = request.headers.get('authorization')
         if (!authHeader) {
@@ -30,7 +30,7 @@ export async function PUT(request, { params }) {
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
         }
 
-        const { id } = params
+        const { id } = await context.params
         const body = await request.json()
         const { personName, loanType, totalAmount, remainingAmount, interestRate, startDate, dueDate, note, status } = body
 
@@ -75,7 +75,7 @@ export async function PUT(request, { params }) {
 }
 
 // DELETE loan
-export async function DELETE(request, { params }) {
+export async function DELETE(request, context) {
     try {
         const authHeader = request.headers.get('authorization')
         if (!authHeader) {
@@ -103,7 +103,7 @@ export async function DELETE(request, { params }) {
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
         }
 
-        const { id } = params
+        const { id } = await context.params
 
         const { error } = await supabase
             .from('loans')

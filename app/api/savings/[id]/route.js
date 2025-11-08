@@ -2,14 +2,14 @@ import { NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
 import { getUser } from '@/lib/api-utils'
 
-export async function PUT(request, { params }) {
+export async function PUT(request, context) {
   try {
     const user = await getUser(request)
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    const { id } = params
+    const { id } = await context.params
     const { goalName, target, current, deadline } = await request.json()
 
     const { data: saving, error } = await supabase
@@ -35,14 +35,14 @@ export async function PUT(request, { params }) {
   }
 }
 
-export async function DELETE(request, { params }) {
+export async function DELETE(request, context) {
   try {
     const user = await getUser(request)
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    const { id } = params
+    const { id } = await context.params
 
     const { error } = await supabase
       .from('savings')

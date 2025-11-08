@@ -78,6 +78,30 @@ export async function POST(request) {
         const body = await request.json()
         const { personName, loanType, totalAmount, interestRate, startDate, dueDate, note } = body
 
+        // Validate required fields
+        if (!personName || !loanType || !totalAmount || !startDate) {
+            return NextResponse.json(
+                { error: 'Missing required fields: personName, loanType, totalAmount, startDate' },
+                { status: 400 }
+            )
+        }
+
+        // Validate loan type
+        if (!['given', 'taken'].includes(loanType)) {
+            return NextResponse.json(
+                { error: 'Invalid loan type. Must be "given" or "taken"' },
+                { status: 400 }
+            )
+        }
+
+        // Validate amount is positive
+        if (totalAmount <= 0) {
+            return NextResponse.json(
+                { error: 'Total amount must be greater than 0' },
+                { status: 400 }
+            )
+        }
+
         const { data: loan, error } = await supabase
             .from('loans')
             .insert([

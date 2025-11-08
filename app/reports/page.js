@@ -81,6 +81,9 @@ export default function ReportsPage() {
       const activeLoans = loans.filter(l => l.status === 'active')
       const completedLoans = loans.filter(l => l.status === 'completed')
 
+      // Calculate net position: Balance + Money to Receive - Money to Pay
+      const netPosition = balance + totalLoansGiven - totalLoansTaken
+
       return {
         totalIncome,
         totalExpenses,
@@ -92,7 +95,8 @@ export default function ReportsPage() {
         totalLoansGiven,
         totalLoansTaken,
         activeLoans,
-        completedLoans
+        completedLoans,
+        netPosition
       }
     }
   })
@@ -101,9 +105,16 @@ export default function ReportsPage() {
     if (!reportData) return
 
     const csvData = [
-      ['Type', 'Amount', 'Description', 'Date'],
-      ...reportData.incomes.map(income => ['Income', income.amount, income.source, income.date]),
-      ...reportData.expenses.map(expense => ['Expense', expense.amount, expense.categories?.name || 'Uncategorized', expense.date])
+      ['Type', 'Amount', 'Description', 'Date', 'Status'],
+      ...reportData.incomes.map(income => ['Income', income.amount, income.source, income.date, 'Completed']),
+      ...reportData.expenses.map(expense => ['Expense', expense.amount, expense.categories?.name || 'Uncategorized', expense.date, 'Completed']),
+      ...reportData.loans.map(loan => [
+        loan.loan_type === 'given' ? 'Loan Given' : 'Loan Taken',
+        loan.remaining_amount,
+        `${loan.person_name} (Total: ${loan.total_amount})`,
+        loan.start_date,
+        loan.status
+      ])
     ]
 
     const csv = Papa.unparse(csvData)
@@ -120,9 +131,16 @@ export default function ReportsPage() {
     if (!reportData) return
 
     const wsData = [
-      ['Type', 'Amount', 'Description', 'Date'],
-      ...reportData.incomes.map(income => ['Income', income.amount, income.source, income.date]),
-      ...reportData.expenses.map(expense => ['Expense', expense.amount, expense.categories?.name || 'Uncategorized', expense.date])
+      ['Type', 'Amount', 'Description', 'Date', 'Status'],
+      ...reportData.incomes.map(income => ['Income', income.amount, income.source, income.date, 'Completed']),
+      ...reportData.expenses.map(expense => ['Expense', expense.amount, expense.categories?.name || 'Uncategorized', expense.date, 'Completed']),
+      ...reportData.loans.map(loan => [
+        loan.loan_type === 'given' ? 'Loan Given' : 'Loan Taken',
+        loan.remaining_amount,
+        `${loan.person_name} (Total: ${loan.total_amount})`,
+        loan.start_date,
+        loan.status
+      ])
     ]
 
     const ws = XLSX.utils.aoa_to_sheet(wsData)
@@ -254,8 +272,8 @@ export default function ReportsPage() {
             </Card>
 
             {isLoading ? (
-              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                {[...Array(4)].map((_, i) => (
+              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+                {[...Array(5)].map((_, i) => (
                   <Card key={i}>
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                       <div className="h-4 bg-muted animate-pulse rounded w-24"></div>
@@ -271,7 +289,7 @@ export default function ReportsPage() {
             ) : (
               <>
                 {/* Summary Cards */}
-                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
                   <Card>
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                       <CardTitle className="text-sm font-medium">Total Income</CardTitle>
@@ -308,11 +326,26 @@ export default function ReportsPage() {
                       <TrendingUp className="h-4 w-4 text-blue-600" />
                     </CardHeader>
                     <CardContent>
-                      <div className={`text-2xl font-bold ${(reportData?.balance || 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                      <div className={`text-2xl font-bold ${(reportData?.balance || 0) >= 0 ? 'text-blue-600' : 'text-red-600'}`}>
                         {formatCurrency(reportData?.balance || 0)}
                       </div>
                       <p className="text-xs text-muted-foreground">
-                        {reportData?.balance >= 0 ? 'Surplus' : 'Deficit'}
+                        Income - Expenses
+                      </p>
+                    </CardContent>
+                  </Card>
+
+                  <Card className="border-amber-200 dark:border-amber-900">
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                      <CardTitle className="text-sm font-medium">Net Position</CardTitle>
+                      <TrendingUp className="h-4 w-4 text-amber-600" />
+                    </CardHeader>
+                    <CardContent>
+                      <div className={`text-2xl font-bold ${(reportData?.netPosition || 0) >= 0 ? 'text-amber-600' : 'text-red-600'}`}>
+                        {formatCurrency(reportData?.netPosition || 0)}
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        Including loans
                       </p>
                     </CardContent>
                   </Card>

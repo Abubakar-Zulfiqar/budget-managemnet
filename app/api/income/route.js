@@ -21,7 +21,7 @@ export async function GET(request) {
 
     if (month && year) {
       const startDate = new Date(year, month - 1, 1).toISOString()
-      const endDate = new Date(year, month, 0).toISOString()
+      const endDate = new Date(year, month, 0, 23, 59, 59, 999).toISOString()
       query = query
         .gte('date', startDate)
         .lte('date', endDate)
@@ -47,6 +47,22 @@ export async function POST(request) {
     }
 
     const { amount, source, date } = await request.json()
+
+    // Validate required fields
+    if (!amount || !source) {
+      return NextResponse.json(
+        { error: 'Missing required fields: amount, source' },
+        { status: 400 }
+      )
+    }
+
+    // Validate amount is positive
+    if (amount <= 0) {
+      return NextResponse.json(
+        { error: 'Amount must be greater than 0' },
+        { status: 400 }
+      )
+    }
 
     const { data: income, error } = await supabase
       .from('incomes')
