@@ -2,7 +2,6 @@
 
 A modern, AI-powered budget management web application designed for users in Pakistan (PKR currency). Built with Next.js 15, React 19, Supabase, and integrated with free AI features using Hugging Face.
 
-
 ## 🌟 Key Features
 
 ### 💰 Complete Financial Management
