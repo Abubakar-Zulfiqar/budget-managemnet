@@ -18,7 +18,8 @@ import { Field } from '@/components/ui/field'
 import { EmptyState, ListSkeleton, LoadError, PageHeader, ProgressBar } from '@/components/ui/page'
 import { RowActions } from '@/components/EntryList'
 import { describeDue } from '@/lib/daily'
-import { cn, formatCurrency, formatDate } from '@/lib/utils'
+import { useCurrency } from '@/lib/use-currency'
+import { cn, formatDate } from '@/lib/utils'
 import { fetchWithAuth } from '@/lib/api-utils'
 
 const loanSchema = yup.object({
@@ -38,6 +39,7 @@ const paymentSchema = yup.object({
 })
 
 export default function LoansPage() {
+    const { currency, formatCurrency } = useCurrency()
     const [showLoanForm, setShowLoanForm] = useState(false)
     const [showPaymentForm, setShowPaymentForm] = useState(false)
     const [editingLoan, setEditingLoan] = useState(null)
@@ -318,7 +320,7 @@ export default function LoansPage() {
                                     <option value="taken">I borrowed money</option>
                                 </Select>
                             </Field>
-                            <Field id="totalAmount" label="Total amount in rupees" error={loanErrors.totalAmount}>
+                            <Field id="totalAmount" label={`Total amount (${currency})`} error={loanErrors.totalAmount}>
                                 <Input type="number" inputMode="decimal" step="0.01" {...registerLoan('totalAmount')} />
                             </Field>
                             <Field id="interestRate" label="Interest rate (%)" error={loanErrors.interestRate}>
@@ -369,7 +371,7 @@ export default function LoansPage() {
                         {showPaymentForm && (
                             <form onSubmit={handleSubmitPayment(onSubmitPayment)} className="space-y-5" noValidate>
                                 <div className="grid gap-5 sm:grid-cols-2">
-                                    <Field id="paymentAmount" label="Amount in rupees" error={paymentErrors.amount}>
+                                    <Field id="paymentAmount" label={`Amount (${currency})`} error={paymentErrors.amount}>
                                         <Input type="number" inputMode="decimal" step="0.01" {...registerPayment('amount')} />
                                     </Field>
                                     <Field id="paymentDate" label="Payment date" error={paymentErrors.paymentDate}>
@@ -441,6 +443,7 @@ export default function LoansPage() {
 }
 
 function LoanRow({ loan, onPayments, onEdit, onDelete }) {
+    const { formatCurrency } = useCurrency()
     const given = loan.loan_type === 'given'
     const settled = loan.status === 'completed'
     const paid = loan.total_amount - loan.remaining_amount

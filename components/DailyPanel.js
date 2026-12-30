@@ -1,6 +1,7 @@
 import { LogoMark } from '@/components/Logo'
 import { Button } from '@/components/ui/button'
-import { cn, formatCurrency, plural } from '@/lib/utils'
+import { useCurrency } from '@/lib/use-currency'
+import { cn, plural } from '@/lib/utils'
 
 const barColors = {
   past: 'bg-panel-past',
@@ -8,16 +9,16 @@ const barColors = {
   future: 'bg-panel-future',
 }
 
-function getMessage({ status, left, perDay, daysLeft }) {
+function getMessage({ status, left, perDay, daysLeft }, formatCurrency, decimals) {
   switch (status) {
     case 'no-income':
       return ["Add this month's income", "Then you'll see what you can spend each day."]
     case 'over':
       return [`${formatCurrency(-left)} over`, 'You have spent more than came in this month.']
     case 'empty':
-      return ['Rs 0 a day', 'You have spent everything that came in this month.']
+      return [`${formatCurrency(0)} a day`, 'You have spent everything that came in this month.']
     case 'small':
-      return ['Under Rs 1 a day', `is what you can spend for the ${plural(daysLeft, 'day')} left this month.`]
+      return [`Under ${formatCurrency(10 ** -decimals)} a day`, `is what you can spend for the ${plural(daysLeft, 'day')} left this month.`]
     case 'last-day':
       return [`${formatCurrency(perDay)} today`, 'is what you have left on the last day of the month.']
     default:
@@ -42,8 +43,9 @@ export default function DailyPanel({ monthName, allowance, onAddIncome }) {
 }
 
 function Figures({ monthName, allowance, onAddIncome }) {
+  const { decimals, formatCurrency } = useCurrency()
   const { status, totalIncome, totalExpenses, left } = allowance
-  const [figure, explanation] = getMessage(allowance)
+  const [figure, explanation] = getMessage(allowance, formatCurrency, decimals)
   const hasIncome = status !== 'no-income'
 
   return (
@@ -74,6 +76,7 @@ function Figures({ monthName, allowance, onAddIncome }) {
 }
 
 function Total({ label, value, className }) {
+  const { formatCurrency } = useCurrency()
   return (
     <div>
       <dt className="text-sm text-panel-muted">{label}</dt>
@@ -84,6 +87,7 @@ function Total({ label, value, className }) {
 
 /** One bar per day: the balance so far, then what is left stepping down to zero */
 function DayBars({ monthName, bars, today, daysInMonth, daysLeft, left }) {
+  const { formatCurrency } = useCurrency()
   const highest = Math.max(...bars.map(bar => bar.amount))
   // Below zero all month: there is no shape to show
   if (highest <= 0) return null

@@ -12,11 +12,13 @@ import { BarList, LoadError } from '@/components/ui/page'
 import { useAuth } from '@/contexts/AuthContext'
 import { fetchWithAuth } from '@/lib/api-utils'
 import { getCategoryTotals, getComingUp, getDailyAllowance, nearbyDay, pakistanDate } from '@/lib/daily'
-import { cn, formatCurrency, formatDate, formatShortDate, getMonthName } from '@/lib/utils'
+import { useCurrency } from '@/lib/use-currency'
+import { cn, formatDate, formatShortDate, getMonthName } from '@/lib/utils'
 
 const getJson = async (url) => (await fetchWithAuth(url)).json()
 
 export default function Dashboard() {
+  const { decimals } = useCurrency()
   const [quickAdd, setQuickAdd] = useState(null) // 'income', 'expense' or null
   const { user } = useAuth()
   const { year, month } = pakistanDate()
@@ -53,7 +55,7 @@ export default function Dashboard() {
       ) : (
         <DailyPanel
           monthName={monthName}
-          allowance={isPending ? null : getDailyAllowance(data.incomes, data.expenses)}
+          allowance={isPending ? null : getDailyAllowance(data.incomes, data.expenses, new Date(), decimals)}
           onAddIncome={() => setQuickAdd('income')}
         />
       )}
@@ -66,6 +68,7 @@ export default function Dashboard() {
 }
 
 function Details({ incomes, expenses, loans, savings }) {
+  const { formatCurrency } = useCurrency()
   const categories = getCategoryTotals(expenses, 5).map(category => ({ ...category, text: formatCurrency(category.value) }))
   const comingUp = getComingUp(loans, savings)
   const latest = [
@@ -137,6 +140,7 @@ function Nothing({ children }) {
 }
 
 function ComingUpItem({ item }) {
+  const { formatCurrency } = useCurrency()
   if (item.type === 'goal') {
     const { goal, progress } = item
     return (

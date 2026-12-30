@@ -17,7 +17,8 @@ import { Field } from '@/components/ui/field'
 import { EmptyState, ListSkeleton, LoadError, PageHeader, ProgressBar } from '@/components/ui/page'
 import { RowActions } from '@/components/EntryList'
 import { dayNumber } from '@/lib/daily'
-import { cn, formatCurrency, formatDate, plural } from '@/lib/utils'
+import { useCurrency } from '@/lib/use-currency'
+import { cn, formatDate, plural } from '@/lib/utils'
 import { fetchWithAuth } from '@/lib/api-utils'
 
 const savingsSchema = yup.object({
@@ -28,6 +29,7 @@ const savingsSchema = yup.object({
 })
 
 export default function SavingsPage() {
+  const { currency, formatCurrency } = useCurrency()
   const [showForm, setShowForm] = useState(false)
   const [editingSavings, setEditingSavings] = useState(null)
   const [deletingSavings, setDeletingSavings] = useState(null)
@@ -175,10 +177,10 @@ export default function SavingsPage() {
             <Field id="goalName" label="What are you saving for?" error={errors.goalName}>
               <Input placeholder="Emergency fund, motorbike" {...register('goalName')} />
             </Field>
-            <Field id="target" label="Target amount in rupees" error={errors.target}>
+            <Field id="target" label={`Target amount (${currency})`} error={errors.target}>
               <Input type="number" inputMode="decimal" step="0.01" {...register('target')} />
             </Field>
-            <Field id="current" label="Saved so far in rupees" error={errors.current}>
+            <Field id="current" label={`Saved so far (${currency})`} error={errors.current}>
               <Input type="number" inputMode="decimal" step="0.01" {...register('current')} />
             </Field>
             <Field id="deadline" label="Target date" error={errors.deadline}>
@@ -215,6 +217,7 @@ export default function SavingsPage() {
 }
 
 function GoalCard({ goal, onEdit, onDelete }) {
+  const { formatCurrency } = useCurrency()
   const reached = goal.current >= goal.target
   const progress = reached ? 100 : Math.floor((goal.current / goal.target) * 100)
   const days = dayNumber(goal.deadline) - dayNumber(new Date())

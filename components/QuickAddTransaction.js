@@ -13,6 +13,7 @@ import { Field } from '@/components/ui/field'
 import { Select } from '@/components/ui/select'
 import { DatePickerComponent } from '@/components/ui/date-picker'
 import { fetchWithAuth } from '@/lib/api-utils'
+import { useCurrency } from '@/lib/use-currency'
 import { cn } from '@/lib/utils'
 
 const transactionSchema = yup.object({
@@ -33,6 +34,7 @@ const transactionSchema = yup.object({
 })
 
 export default function QuickAddTransaction({ initialType = 'expense', onClose }) {
+  const { currency } = useCurrency()
   const queryClient = useQueryClient()
   const [transactionType, setTransactionType] = useState(initialType)
   const [selectedDate, setSelectedDate] = useState(new Date())
@@ -121,7 +123,7 @@ export default function QuickAddTransaction({ initialType = 'expense', onClose }
           ))}
         </div>
 
-        <Field id="amount" label="Amount in rupees" error={errors.amount}>
+        <Field id="amount" label={`Amount (${currency})`} error={errors.amount}>
           <Input type="number" inputMode="decimal" step="0.01" {...register('amount')} />
         </Field>
 

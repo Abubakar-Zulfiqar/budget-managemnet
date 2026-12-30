@@ -1,6 +1,7 @@
 'use client'
 
 import { createContext, useContext, useEffect, useState } from 'react'
+import { getUserCurrency } from '@/lib/currency'
 import { supabase } from '@/lib/supabase'
 
 const AuthContext = createContext({})
@@ -22,6 +23,16 @@ export const AuthProvider = ({ children }) => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       setUser(session?.user ?? null)
       setLoading(false)
+
+      // The saved session can be up to an hour old. If the currency was changed on another
+      // device, renew it: that stores the new user and tells the listener below.
+      if (session) {
+        supabase.auth.getUser().then(({ data }) => {
+          if (data?.user && getUserCurrency(data.user) !== getUserCurrency(session.user)) {
+            supabase.auth.refreshSession()
+          }
+        })
+      }
     })
 
     // Listen for auth changes
@@ -35,10 +46,11 @@ export const AuthProvider = ({ children }) => {
     return () => subscription.unsubscribe()
   }, [])
 
-  const signUp = async (email, password) => {
+  const signUp = async (email, password, currency) => {
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
+      options: { data: { currency } },
     })
     return { data, error }
   }
@@ -49,6 +61,12 @@ export const AuthProvider = ({ children }) => {
       password,
     })
     return { data, error }
+  }
+
+  const updateCurrency = async (currency) => {
+    const { data, error } = await supabase.auth.updateUser({ data: { currency } })
+    if (data?.user) setUser(data.user)
+    return { error }
   }
 
   const signOut = async () => {
@@ -71,6 +89,7 @@ export const AuthProvider = ({ children }) => {
     signUp,
     signIn,
     signOut,
+    updateCurrency,
   }
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

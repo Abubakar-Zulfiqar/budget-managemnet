@@ -10,6 +10,8 @@ import { Input } from '@/components/ui/input'
 import { Field } from '@/components/ui/field'
 import { Card } from '@/components/ui/card'
 import { Logo } from '@/components/Logo'
+import CurrencySelect from '@/components/CurrencySelect'
+import { DEFAULT_CURRENCY } from '@/lib/currency'
 import { Loader2 } from 'lucide-react'
 
 const signInSchema = yup.object({
@@ -20,6 +22,7 @@ const signInSchema = yup.object({
 const signUpSchema = yup.object({
   email: yup.string().email('Invalid email').required('Email is required'),
   password: yup.string().min(6, 'Password must be at least 6 characters').required('Password is required'),
+  currency: yup.string().required('Currency is required'),
   confirmPassword: yup.string().oneOf([yup.ref('password'), null], 'Passwords must match').required('Confirm password is required'),
 })
 
@@ -40,6 +43,7 @@ export default function AuthForm() {
     reset,
   } = useForm({
     resolver: yupResolver(schema),
+    defaultValues: { currency: DEFAULT_CURRENCY },
   })
 
   const onSubmit = async (data) => {
@@ -49,7 +53,7 @@ export default function AuthForm() {
 
     try {
       if (isSignUp) {
-        const { data: result, error } = await signUp(data.email, data.password)
+        const { data: result, error } = await signUp(data.email, data.password, data.currency)
         if (error) throw error
         // Supabase returns no session while email confirmation is switched on
         if (!result.session) {
@@ -106,9 +110,17 @@ export default function AuthForm() {
           </Field>
 
           {isSignUp && (
-            <Field id="confirmPassword" label="Confirm password" error={errors.confirmPassword}>
-              <Input type={showPassword ? 'text' : 'password'} autoComplete="new-password" {...register('confirmPassword')} />
-            </Field>
+            <>
+              <Field id="confirmPassword" label="Confirm password" error={errors.confirmPassword}>
+                <Input type={showPassword ? 'text' : 'password'} autoComplete="new-password" {...register('confirmPassword')} />
+              </Field>
+              <div className="space-y-2">
+                <Field id="currency" label="Currency" error={errors.currency}>
+                  <CurrencySelect {...register('currency')} />
+                </Field>
+                <p className="text-sm text-muted-foreground">You can change this later in Settings.</p>
+              </div>
+            </>
           )}
 
           {message && <p role="status" className="rounded-control bg-muted p-3.5 text-[15px]">{message}</p>}

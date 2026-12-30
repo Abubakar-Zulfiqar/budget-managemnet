@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import AppShell from '@/components/AppShell'
+import CurrencySelect from '@/components/CurrencySelect'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Field } from '@/components/ui/field'
@@ -12,6 +13,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { useNotification } from '@/contexts/NotificationContext'
 import { useTheme } from '@/contexts/ThemeContext'
 import { fetchWithAuth } from '@/lib/api-utils'
+import { useCurrency } from '@/lib/use-currency'
 
 const NOT_YET = 'Not available yet'
 
@@ -19,6 +21,7 @@ export default function SettingsPage() {
   const { user, signOut } = useAuth()
   const { theme, toggleTheme } = useTheme()
   const { error: notifyError } = useNotification()
+  const { currency } = useCurrency()
   const [exporting, setExporting] = useState(false)
 
   const handleDataExport = async () => {
@@ -51,6 +54,7 @@ export default function SettingsPage() {
       const exportData = {
         user: {
           email: user.email,
+          currency,
           exportDate: new Date().toISOString()
         },
         incomes: incomesData.incomes || [],
@@ -96,6 +100,10 @@ export default function SettingsPage() {
           </Row>
         </Section>
 
+        <Section title="Currency">
+          <CurrencyForm key={currency} />
+        </Section>
+
         <Section title="Appearance">
           <Row title="Dark theme" detail="Easier on the eyes at night" id="theme">
             <Switch aria-labelledby="theme" checked={theme === 'dark'} onCheckedChange={toggleTheme} />
@@ -132,6 +140,41 @@ export default function SettingsPage() {
         </Section>
       </div>
     </AppShell>
+  )
+}
+
+function CurrencyForm() {
+  const { updateCurrency } = useAuth()
+  const { currency } = useCurrency()
+  const { success, error: notifyError } = useNotification()
+  const [selected, setSelected] = useState(currency)
+  const [saving, setSaving] = useState(false)
+
+  const handleSubmit = async (event) => {
+    event.preventDefault()
+    setSaving(true)
+    const { error } = await updateCurrency(selected)
+    setSaving(false)
+    if (error) notifyError(error.message, 'Could not change your currency')
+    else success(`Your amounts are now shown in ${selected}.`, 'Currency changed')
+  }
+
+  return (
+    <form onSubmit={handleSubmit}>
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="min-w-56 flex-1">
+          <Field id="currency" label="Show amounts in">
+            <CurrencySelect value={selected} onChange={(event) => setSelected(event.target.value)} />
+          </Field>
+        </div>
+        <Button type="submit" disabled={saving || selected === currency}>
+          {saving ? 'Saving...' : 'Save'}
+        </Button>
+      </div>
+      <p className="mt-2 text-sm text-muted-foreground">
+        Only the currency changes. Amounts you have already added keep the same numbers and are not converted.
+      </p>
+    </form>
   )
 }
 

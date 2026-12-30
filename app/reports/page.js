@@ -14,7 +14,8 @@ import { Select } from '@/components/ui/select'
 import { useAuth } from '@/contexts/AuthContext'
 import { fetchWithAuth } from '@/lib/api-utils'
 import { describeDue, getCategoryTotals, pakistanDate } from '@/lib/daily'
-import { cn, formatCurrency, getMonthName } from '@/lib/utils'
+import { useCurrency } from '@/lib/use-currency'
+import { cn, getMonthName } from '@/lib/utils'
 
 const getJson = async (url) => (await fetchWithAuth(url)).json()
 const sumAmounts = (entries) => entries.reduce((sum, entry) => sum + entry.amount, 0)
@@ -32,6 +33,7 @@ function compare(current, previous, nothingBefore) {
 }
 
 export default function ReportsPage() {
+  const { currency } = useCurrency()
   const thisMonth = pakistanDate()
   const [selectedMonth, setSelectedMonth] = useState(thisMonth.month)
   const [selectedYear, setSelectedYear] = useState(thisMonth.year)
@@ -92,7 +94,7 @@ export default function ReportsPage() {
     if (!reportData) return
 
     const csvData = [
-      ['Type', 'Amount', 'Description', 'Date', 'Status'],
+      ['Type', `Amount (${currency})`, 'Description', 'Date', 'Status'],
       ...reportData.incomes.map(income => ['Income', income.amount, income.source, income.date, 'Completed']),
       ...reportData.expenses.map(expense => ['Expense', expense.amount, expense.categories?.name || 'Uncategorized', expense.date, 'Completed']),
       ...reportData.loans.map(loan => [
@@ -118,7 +120,7 @@ export default function ReportsPage() {
     if (!reportData) return
 
     const wsData = [
-      ['Type', 'Amount', 'Description', 'Date', 'Status'],
+      ['Type', `Amount (${currency})`, 'Description', 'Date', 'Status'],
       ...reportData.incomes.map(income => ['Income', income.amount, income.source, income.date, 'Completed']),
       ...reportData.expenses.map(expense => ['Expense', expense.amount, expense.categories?.name || 'Uncategorized', expense.date, 'Completed']),
       ...reportData.loans.map(loan => [
@@ -183,6 +185,7 @@ function Report({
   totalIncome, totalExpenses, balance, prevIncome, prevExpenses, savingsRate, netPosition, categories,
   loans, totalLoansGiven, totalLoansTaken, activeLoans, overdueLoans, completedLoans
 }) {
+  const { formatCurrency } = useCurrency()
   const bar = (name, value) => ({ name, value, text: formatCurrency(value) })
 
   return (

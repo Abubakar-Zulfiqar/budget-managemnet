@@ -16,7 +16,8 @@ import { Dialog, DialogActions, ConfirmDialog } from '@/components/ui/dialog'
 import { Field } from '@/components/ui/field'
 import { EmptyState, ListSkeleton, LoadError, PageHeader } from '@/components/ui/page'
 import EntryList from '@/components/EntryList'
-import { formatCurrency, plural } from '@/lib/utils'
+import { useCurrency } from '@/lib/use-currency'
+import { plural } from '@/lib/utils'
 import { fetchWithAuth } from '@/lib/api-utils'
 
 const expenseSchema = yup.object({
@@ -27,6 +28,7 @@ const expenseSchema = yup.object({
 })
 
 export default function ExpensesPage() {
+  const { currency, formatCurrency } = useCurrency()
   const [showForm, setShowForm] = useState(false)
   const [editingExpense, setEditingExpense] = useState(null)
   const [deletingExpense, setDeletingExpense] = useState(null)
@@ -227,7 +229,7 @@ export default function ExpensesPage() {
       {showForm && (
         <Dialog title={editingExpense ? 'Edit expense' : 'Add expense'} onClose={closeForm}>
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
-            <Field id="amount" label="Amount in rupees" error={errors.amount}>
+            <Field id="amount" label={`Amount (${currency})`} error={errors.amount}>
               <Input type="number" inputMode="decimal" step="0.01" {...register('amount')} />
             </Field>
 

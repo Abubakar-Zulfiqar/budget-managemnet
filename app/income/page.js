@@ -14,7 +14,8 @@ import { Dialog, DialogActions, ConfirmDialog } from '@/components/ui/dialog'
 import { Field } from '@/components/ui/field'
 import { EmptyState, ListSkeleton, LoadError, PageHeader } from '@/components/ui/page'
 import EntryList from '@/components/EntryList'
-import { formatCurrency, plural } from '@/lib/utils'
+import { useCurrency } from '@/lib/use-currency'
+import { plural } from '@/lib/utils'
 import { fetchWithAuth } from '@/lib/api-utils'
 import { DatePickerComponent } from '@/components/ui/date-picker'
 
@@ -25,6 +26,7 @@ const incomeSchema = yup.object({
 })
 
 export default function IncomePage() {
+  const { currency, formatCurrency } = useCurrency()
   const [showForm, setShowForm] = useState(false)
   const [editingIncome, setEditingIncome] = useState(null)
   const [deletingIncome, setDeletingIncome] = useState(null)
@@ -176,7 +178,7 @@ export default function IncomePage() {
       {showForm && (
         <Dialog title={editingIncome ? 'Edit income' : 'Add income'} onClose={closeForm}>
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
-            <Field id="amount" label="Amount in rupees" error={errors.amount}>
+            <Field id="amount" label={`Amount (${currency})`} error={errors.amount}>
               <Input type="number" inputMode="decimal" step="0.01" {...register('amount')} />
             </Field>
             <Field id="source" label="Source" error={errors.source}>

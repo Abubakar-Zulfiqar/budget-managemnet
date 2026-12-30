@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Budget Management App for Pakistan - A full-stack Next.js 15 application for personal finance tracking with AI-powered features. Built with React 19, Supabase (PostgreSQL), and Hugging Face AI models. Currency: PKR (Pakistani Rupees).
+Budget Management App for Pakistan - A full-stack Next.js 15 application for personal finance tracking with AI-powered features. Built with React 19, Supabase (PostgreSQL), and Hugging Face AI models. Each user picks their own currency (PKR by default).
 
 ## Development Commands
 
@@ -253,6 +253,11 @@ const mutation = useMutation({
 - **Page:** `/app/loans/page.js` (LoansPage component)
 - **Features:** Track money given/taken, record payments, auto-update status
 
+### Currency
+- **List and formatting:** `/lib/currency.js`; the choice is saved in the Supabase Auth user's `user_metadata.currency`, so there is no table for it
+- **In components:** `const { currency, formatCurrency } = useCurrency()` from `/lib/use-currency.js`; never hard-code a symbol
+- Changing currency relabels amounts, it does not convert them
+
 ### Date Handling
 - React DatePicker component used throughout
 - Dates stored as ISO timestamps in database
@@ -291,7 +296,7 @@ Per git history:
 
 ## Testing Approach
 
-`npm test` runs the checks for the daily figure (`tests/daily.test.mjs`, covering `lib/daily.js`). For everything else, use the manual testing checklist in README.md:
+`npm test` runs the checks for the daily figure (`tests/daily.test.mjs`) and currency formatting (`tests/currency.test.mjs`). For everything else, use the manual testing checklist in README.md:
 - Authentication flows (signup/login/logout)
 - CRUD operations for all features
 - AI categorization and insights
@@ -304,5 +309,5 @@ Per git history:
 - AI insights often fall back to rule-based (Hugging Face API key not always configured)
 - First AI call has 10-20 second cold start (model loading)
 - Free tier limits: Hugging Face ~30K chars/month
-- Automated tests cover only the daily figure
+- Automated tests cover only the daily figure and currency formatting
 - No TypeScript (JavaScript only)

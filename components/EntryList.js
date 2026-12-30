@@ -2,7 +2,8 @@ import { Pencil, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { dayNumber, nearbyDay } from '@/lib/daily'
-import { cn, formatCurrency, formatDate } from '@/lib/utils'
+import { useCurrency } from '@/lib/use-currency'
+import { cn, formatDate } from '@/lib/utils'
 
 /** Edit and delete buttons for one row. `name` tells screen readers which row. */
 export function RowActions({ name, onEdit, onDelete }) {
@@ -23,6 +24,7 @@ export function RowActions({ name, onEdit, onDelete }) {
  * Each entry needs an id, date, amount and title, plus an optional detail.
  */
 export default function EntryList({ entries, positive, onEdit, onDelete }) {
+  const { formatCurrency } = useCurrency()
   const days = []
   for (const entry of entries) {
     const number = dayNumber(entry.date)

@@ -106,3 +106,11 @@ test('coming up: overdue, then due dates, then the closest goal, without finishe
   assert.equal(getComingUp([loan('a', 1), loan('b', 2), loan('c', 20), loan('d', 21)], [goal('g', 5)], now).length, 3)
   assert.deepEqual(getComingUp([], [], now), [])
 })
+
+test('currencies with cents are shared to the cent, always rounded down', () => {
+  const result = getDailyAllowance([income(76.5)], [income(0.1)], now, 2)
+  assert.equal(result.left, 76.4)
+  assert.equal(result.perDay, 5.45) // 5.457 rounded down
+  assert.equal(getDailyAllowance([income(0.3)], [income(0.1), income(0.2)], now, 2).status, 'empty')
+  assert.equal(getDailyAllowance([income(0.05)], [], now, 2).status, 'small')
+})
