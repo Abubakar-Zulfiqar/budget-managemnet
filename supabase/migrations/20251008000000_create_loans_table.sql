@@ -40,15 +40,23 @@ ALTER TABLE loan_payments ENABLE ROW LEVEL SECURITY;
 
 -- Create RLS policies
 -- Loans policies
+DROP POLICY IF EXISTS "Users can view own loans" ON loans;
 CREATE POLICY "Users can view own loans" ON loans FOR SELECT USING (auth.uid() = user_id);
+DROP POLICY IF EXISTS "Users can insert own loans" ON loans;
 CREATE POLICY "Users can insert own loans" ON loans FOR INSERT WITH CHECK (auth.uid() = user_id);
+DROP POLICY IF EXISTS "Users can update own loans" ON loans;
 CREATE POLICY "Users can update own loans" ON loans FOR UPDATE USING (auth.uid() = user_id);
+DROP POLICY IF EXISTS "Users can delete own loans" ON loans;
 CREATE POLICY "Users can delete own loans" ON loans FOR DELETE USING (auth.uid() = user_id);
 
 -- Loan payments policies
+DROP POLICY IF EXISTS "Users can view own loan payments" ON loan_payments;
 CREATE POLICY "Users can view own loan payments" ON loan_payments FOR SELECT USING (auth.uid() = user_id);
+DROP POLICY IF EXISTS "Users can insert own loan payments" ON loan_payments;
 CREATE POLICY "Users can insert own loan payments" ON loan_payments FOR INSERT WITH CHECK (auth.uid() = user_id);
+DROP POLICY IF EXISTS "Users can update own loan payments" ON loan_payments;
 CREATE POLICY "Users can update own loan payments" ON loan_payments FOR UPDATE USING (auth.uid() = user_id);
+DROP POLICY IF EXISTS "Users can delete own loan payments" ON loan_payments;
 CREATE POLICY "Users can delete own loan payments" ON loan_payments FOR DELETE USING (auth.uid() = user_id);
 
 -- Create function to update loan status based on remaining amount and due date
@@ -73,6 +81,7 @@ END;
 $$ LANGUAGE plpgsql;
 
 -- Create trigger to automatically update loan status
+DROP TRIGGER IF EXISTS trigger_update_loan_status ON loans;
 CREATE TRIGGER trigger_update_loan_status
   BEFORE INSERT OR UPDATE ON loans
   FOR EACH ROW
@@ -93,6 +102,7 @@ END;
 $$ LANGUAGE plpgsql;
 
 -- Create trigger to automatically update loan remaining amount when payment is added
+DROP TRIGGER IF EXISTS trigger_update_loan_remaining_amount ON loan_payments;
 CREATE TRIGGER trigger_update_loan_remaining_amount
   AFTER INSERT ON loan_payments
   FOR EACH ROW
@@ -113,6 +123,7 @@ END;
 $$ LANGUAGE plpgsql;
 
 -- Create trigger to automatically restore loan remaining amount when payment is deleted
+DROP TRIGGER IF EXISTS trigger_restore_loan_remaining_amount ON loan_payments;
 CREATE TRIGGER trigger_restore_loan_remaining_amount
   AFTER DELETE ON loan_payments
   FOR EACH ROW

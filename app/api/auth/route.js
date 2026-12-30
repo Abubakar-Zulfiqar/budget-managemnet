@@ -1,9 +1,11 @@
 import { NextResponse } from 'next/server'
-import { supabase } from '@/lib/supabase'
+import { createRequestClient } from '@/lib/api-utils'
 
 export async function POST(request) {
   try {
     const { email, password, action } = await request.json()
+    // Per-request client: signing in on a shared one would leak the session to other requests
+    const supabase = createRequestClient()
 
     if (action === 'signup') {
       const { data, error } = await supabase.auth.signUp({

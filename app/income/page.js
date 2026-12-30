@@ -57,8 +57,7 @@ export default function IncomePage() {
     onSuccess: () => {
       queryClient.invalidateQueries(['incomes'])
       queryClient.invalidateQueries(['dashboard'])
-      setShowForm(false)
-      reset()
+      closeForm()
     }
   })
 
@@ -73,9 +72,7 @@ export default function IncomePage() {
     onSuccess: () => {
       queryClient.invalidateQueries(['incomes'])
       queryClient.invalidateQueries(['dashboard'])
-      setShowForm(false)
-      setEditingIncome(null)
-      reset()
+      closeForm()
     }
   })
 
@@ -104,6 +101,24 @@ export default function IncomePage() {
       date: new Date()
     }
   })
+
+  // The date shown in the picker and the date in the form must always match
+  const clearForm = () => {
+    const today = new Date()
+    setEditingIncome(null)
+    setSelectedDate(today)
+    reset({ amount: '', source: '', date: today })
+  }
+
+  const closeForm = () => {
+    setShowForm(false)
+    clearForm()
+  }
+
+  const openNewForm = () => {
+    clearForm()
+    setShowForm(true)
+  }
 
   const onSubmit = (data) => {
     if (editingIncome) {
@@ -160,7 +175,7 @@ export default function IncomePage() {
                 <h1 className="text-3xl font-bold tracking-tight">Income</h1>
                 <p className="text-muted-foreground">Manage your income sources</p>
               </div>
-              <Button onClick={() => setShowForm(true)}>
+              <Button onClick={openNewForm}>
                 <Plus className="mr-2 h-4 w-4" />
                 Add Income
               </Button>
@@ -178,7 +193,7 @@ export default function IncomePage() {
                     {formatCurrency(totalIncome)}
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    This month
+                    All time
                   </p>
                 </CardContent>
               </Card>
@@ -283,9 +298,7 @@ export default function IncomePage() {
                         type="button"
                         variant="outline"
                         onClick={() => {
-                          setShowForm(false)
-                          setEditingIncome(null)
-                          reset()
+                          closeForm()
                         }}
                       >
                         Cancel

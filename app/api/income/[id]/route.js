@@ -1,16 +1,19 @@
 import { NextResponse } from 'next/server'
-import { supabase } from '@/lib/supabase'
-import { getUser } from '@/lib/api-utils'
+import { getAuth, isValidAmount } from '@/lib/api-utils'
 
 export async function PUT(request, context) {
   try {
-    const user = await getUser(request)
+    const { user, supabase } = await getAuth(request)
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
     const { id } = await context.params
     const { amount, source, date } = await request.json()
+
+    if (!source || !isValidAmount(amount)) {
+      return NextResponse.json({ error: 'A source and an amount greater than 0 are required' }, { status: 400 })
+    }
 
     // First verify the income belongs to the user
     const { data: existingIncome } = await supabase
@@ -46,7 +49,7 @@ export async function PUT(request, context) {
 
 export async function DELETE(request, context) {
   try {
-    const user = await getUser(request)
+    const { user, supabase } = await getAuth(request)
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }

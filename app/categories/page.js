@@ -16,7 +16,7 @@ import { Plus, Edit, Trash2, Tag } from 'lucide-react'
 import { fetchWithAuth } from '@/lib/api-utils'
 
 const categorySchema = yup.object({
-  name: yup.string().required('Category name is required'),
+  name: yup.string().trim().required('Category name is required'),
 })
 
 export default function CategoriesPage() {
@@ -51,8 +51,21 @@ export default function CategoriesPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries(['categories'])
-      setShowForm(false)
-      reset()
+      closeForm()
+    }
+  })
+
+  const updateCategoryMutation = useMutation({
+    mutationFn: async ({ id, ...categoryData }) => {
+      const response = await fetchWithAuth(`/api/categories/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(categoryData)
+      })
+      return response.json()
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries(['categories'])
+      closeForm()
     }
   })
 
@@ -78,8 +91,24 @@ export default function CategoriesPage() {
     resolver: yupResolver(categorySchema)
   })
 
+  const closeForm = () => {
+    setShowForm(false)
+    setEditingCategory(null)
+    reset({ name: '' })
+  }
+
+  const openNewForm = () => {
+    setEditingCategory(null)
+    reset({ name: '' })
+    setShowForm(true)
+  }
+
   const onSubmit = (data) => {
-    addCategoryMutation.mutate(data)
+    if (editingCategory) {
+      updateCategoryMutation.mutate({ id: editingCategory.id, ...data })
+    } else {
+      addCategoryMutation.mutate(data)
+    }
   }
 
   const handleEdit = (category) => {
@@ -118,7 +147,7 @@ export default function CategoriesPage() {
                 <h1 className="text-3xl font-bold tracking-tight">Categories</h1>
                 <p className="text-muted-foreground">Manage your expense categories</p>
               </div>
-              <Button onClick={() => setShowForm(true)}>
+              <Button onClick={openNewForm}>
                 <Plus className="mr-2 h-4 w-4" />
                 Add Category
               </Button>
@@ -149,8 +178,8 @@ export default function CategoriesPage() {
                     </div>
 
                     <div className="flex space-x-2">
-                      <Button type="submit" disabled={addCategoryMutation.isPending}>
-                        {addCategoryMutation.isPending ? (
+                      <Button type="submit" disabled={addCategoryMutation.isPending || updateCategoryMutation.isPending}>
+                        {(addCategoryMutation.isPending || updateCategoryMutation.isPending) ? (
                           <>
                             <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
                             Saving...
@@ -163,9 +192,7 @@ export default function CategoriesPage() {
                         type="button"
                         variant="outline"
                         onClick={() => {
-                          setShowForm(false)
-                          setEditingCategory(null)
-                          reset()
+                          closeForm()
                         }}
                       >
                         Cancel

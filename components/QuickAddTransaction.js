@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { yupResolver } from '@hookform/resolvers/yup'
@@ -57,11 +58,6 @@ export default function QuickAddTransaction({ onClose }) {
         method: 'POST',
         body: JSON.stringify(payload)
       })
-
-      if (!response.ok) {
-        const error = await response.json()
-        throw new Error(error.error || 'Failed to add transaction')
-      }
 
       return response.json()
     },
@@ -208,6 +204,11 @@ export default function QuickAddTransaction({ onClose }) {
                   </Select>
                   {errors.categoryId && (
                     <p className="text-sm text-destructive">{errors.categoryId.message}</p>
+                  )}
+                  {categories?.length === 0 && (
+                    <p className="text-sm text-muted-foreground">
+                      You have no categories yet. <Link href="/categories" className="text-primary hover:underline">Create one first</Link>.
+                    </p>
                   )}
                 </div>
 

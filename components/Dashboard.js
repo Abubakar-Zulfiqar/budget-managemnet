@@ -21,7 +21,7 @@ export default function Dashboard() {
   const { user } = useAuth()
 
   // Fetch real data from APIs
-  const { data: dashboardData, isLoading, isFetching, refetch } = useQuery({
+  const { data: dashboardData, isLoading, isError, isFetching, refetch } = useQuery({
     queryKey: ['dashboard', currentMonth.year, currentMonth.month],
     queryFn: async () => {
       // Calculate previous month
@@ -29,19 +29,17 @@ export default function Dashboard() {
       const prevYear = currentMonth.month === 0 ? currentMonth.year - 1 : currentMonth.year
 
       // Fetch current month and previous month data
-      const [incomesRes, expensesRes, savingsRes, loansRes, prevIncomesRes, prevExpensesRes] = await Promise.all([
+      const [incomesRes, expensesRes, loansRes, prevIncomesRes, prevExpensesRes] = await Promise.all([
         fetchWithAuth(`/api/income?month=${currentMonth.month + 1}&year=${currentMonth.year}`),
         fetchWithAuth(`/api/expenses?month=${currentMonth.month + 1}&year=${currentMonth.year}`),
-        fetchWithAuth('/api/savings'),
         fetchWithAuth('/api/loans'),
         fetchWithAuth(`/api/income?month=${prevMonth + 1}&year=${prevYear}`),
         fetchWithAuth(`/api/expenses?month=${prevMonth + 1}&year=${prevYear}`)
       ])
 
-      const [incomesData, expensesData, savingsData, loansData, prevIncomesData, prevExpensesData] = await Promise.all([
+      const [incomesData, expensesData, loansData, prevIncomesData, prevExpensesData] = await Promise.all([
         incomesRes.json(),
         expensesRes.json(),
-        savingsRes.json(),
         loansRes.json(),
         prevIncomesRes.json(),
         prevExpensesRes.json()
@@ -49,7 +47,6 @@ export default function Dashboard() {
 
       const incomes = incomesData.incomes || []
       const expenses = expensesData.expenses || []
-      const savings = savingsData.savings || []
       const loans = loansData.loans || []
       const prevIncomes = prevIncomesData.incomes || []
       const prevExpenses = prevExpensesData.expenses || []
@@ -83,9 +80,8 @@ export default function Dashboard() {
         color: COLORS[index % COLORS.length]
       }))
 
-      // Calculate savings rate
-      const totalSavings = savings.reduce((sum, saving) => sum + saving.current, 0)
-      const savingsRate = totalIncome > 0 ? Math.round((totalSavings / totalIncome) * 100) : 0
+      // Share of this month's income left after expenses (same as the Reports page)
+      const savingsRate = totalIncome > 0 ? Math.round((remainingBalance / totalIncome) * 100) : 0
 
       // Create recent transactions (combine incomes and expenses)
       const recentTransactions = [
@@ -155,6 +151,15 @@ export default function Dashboard() {
             </Card>
           ))}
         </div>
+      </div>
+    )
+  }
+
+  if (isError && !dashboardData) {
+    return (
+      <div className="text-center py-16 space-y-4">
+        <p className="text-lg font-medium">Could not load your dashboard</p>
+        <Button onClick={() => refetch()} disabled={isFetching}>Try again</Button>
       </div>
     )
   }
@@ -407,7 +412,7 @@ export default function Dashboard() {
             <div className="space-y-4">
               <div className="flex justify-between items-center">
                 <span className="text-sm font-medium">Total Transactions</span>
-                <span className="text-lg font-bold">{recentTransactions.length}</span>
+                <span className="text-lg font-bold">{incomes.length + expenses.length}</span>
               </div>
               <div className="flex justify-between items-center">
                 <span className="text-sm font-medium">Categories Used</span>
@@ -416,8 +421,8 @@ export default function Dashboard() {
               <div className="flex justify-between items-center">
                 <span className="text-sm font-medium">Average Expense</span>
                 <span className="text-lg font-bold">
-                  {expensesByCategory.length > 0
-                    ? `Rs ${Math.round(totalExpenses / expensesByCategory.length).toLocaleString()}`
+                  {expenses.length > 0
+                    ? `Rs ${Math.round(totalExpenses / expenses.length).toLocaleString()}`
                     : 'Rs 0'
                   }
                 </span>

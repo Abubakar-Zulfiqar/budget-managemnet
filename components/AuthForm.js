@@ -27,6 +27,7 @@ export default function AuthForm() {
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [message, setMessage] = useState('')
   const { signIn, signUp } = useAuth()
 
   const schema = isSignUp ? signUpSchema : signInSchema
@@ -43,12 +44,17 @@ export default function AuthForm() {
   const onSubmit = async (data) => {
     setLoading(true)
     setError('')
+    setMessage('')
 
     try {
       if (isSignUp) {
-        const { error } = await signUp(data.email, data.password)
+        const { data: result, error } = await signUp(data.email, data.password)
         if (error) throw error
-        // User is automatically signed in after successful signup
+        // Supabase returns no session while email confirmation is switched on
+        if (!result.session) {
+          setIsSignUp(false)
+          setMessage('Account created. If you receive a confirmation email, open its link first, then sign in.')
+        }
       } else {
         const { error } = await signIn(data.email, data.password)
         if (error) throw error
@@ -63,6 +69,7 @@ export default function AuthForm() {
   const toggleMode = () => {
     setIsSignUp(!isSignUp)
     setError('')
+    setMessage('')
     reset()
   }
 
@@ -133,6 +140,12 @@ export default function AuthForm() {
                 {errors.confirmPassword && (
                   <p className="text-sm text-destructive">{errors.confirmPassword.message}</p>
                 )}
+              </div>
+            )}
+
+            {message && (
+              <div className="p-3 text-sm bg-primary/10 border border-primary/20 rounded-md">
+                {message}
               </div>
             )}
 

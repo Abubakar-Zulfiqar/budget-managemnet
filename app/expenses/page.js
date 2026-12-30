@@ -30,6 +30,7 @@ export default function ExpensesPage() {
   const [editingExpense, setEditingExpense] = useState(null)
   const [showCreateCategory, setShowCreateCategory] = useState(false)
   const [newCategoryName, setNewCategoryName] = useState('')
+  const [createdCategoryId, setCreatedCategoryId] = useState(null)
   const [selectedDate, setSelectedDate] = useState(new Date())
   const { user, loading } = useAuth()
   const router = useRouter()
@@ -70,8 +71,7 @@ export default function ExpensesPage() {
     onSuccess: () => {
       queryClient.invalidateQueries(['expenses'])
       queryClient.invalidateQueries(['dashboard'])
-      setShowForm(false)
-      reset()
+      closeForm()
     }
   })
 
@@ -86,9 +86,7 @@ export default function ExpensesPage() {
     onSuccess: () => {
       queryClient.invalidateQueries(['expenses'])
       queryClient.invalidateQueries(['dashboard'])
-      setShowForm(false)
-      setEditingExpense(null)
-      reset()
+      closeForm()
     }
   })
 
@@ -117,8 +115,7 @@ export default function ExpensesPage() {
       queryClient.invalidateQueries(['categories'])
       setShowCreateCategory(false)
       setNewCategoryName('')
-      // Auto-select the newly created category
-      setValue('categoryId', data.category.id)
+      setCreatedCategoryId(data.category.id)
     }
   })
 
@@ -134,6 +131,32 @@ export default function ExpensesPage() {
       date: new Date()
     }
   })
+
+  // Select a newly created category once it is in the dropdown
+  useEffect(() => {
+    if (createdCategoryId && categories?.some(category => category.id === createdCategoryId)) {
+      setValue('categoryId', createdCategoryId, { shouldValidate: true })
+      setCreatedCategoryId(null)
+    }
+  }, [createdCategoryId, categories, setValue])
+
+  // The date shown in the picker and the date in the form must always match
+  const clearForm = () => {
+    const today = new Date()
+    setEditingExpense(null)
+    setSelectedDate(today)
+    reset({ amount: '', categoryId: '', note: '', date: today })
+  }
+
+  const closeForm = () => {
+    setShowForm(false)
+    clearForm()
+  }
+
+  const openNewForm = () => {
+    clearForm()
+    setShowForm(true)
+  }
 
   const onSubmit = (data) => {
     if (editingExpense) {
@@ -191,7 +214,7 @@ export default function ExpensesPage() {
                 <h1 className="text-3xl font-bold tracking-tight">Expenses</h1>
                 <p className="text-muted-foreground">Track your spending</p>
               </div>
-              <Button onClick={() => setShowForm(true)}>
+              <Button onClick={openNewForm}>
                 <Plus className="mr-2 h-4 w-4" />
                 Add Expense
               </Button>
@@ -209,7 +232,7 @@ export default function ExpensesPage() {
                     {formatCurrency(totalExpenses)}
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    This month
+                    All time
                   </p>
                 </CardContent>
               </Card>
@@ -275,6 +298,13 @@ export default function ExpensesPage() {
                       <div className="space-y-2">
                         <div className="flex items-center justify-between">
                           <Label htmlFor="categoryId">Category</Label>
+                          <button
+                            type="button"
+                            className="text-sm text-primary hover:underline"
+                            onClick={() => setShowCreateCategory(true)}
+                          >
+                            New category
+                          </button>
                         </div>
                         <Select
                           id="categoryId"
@@ -331,9 +361,7 @@ export default function ExpensesPage() {
                         type="button"
                         variant="outline"
                         onClick={() => {
-                          setShowForm(false)
-                          setEditingExpense(null)
-                          reset()
+                          closeForm()
                         }}
                       >
                         Cancel
@@ -430,7 +458,7 @@ export default function ExpensesPage() {
                             <TrendingDown className="h-4 w-4" />
                           </div>
                           <div>
-                            <p className="font-medium">{expense.category?.name}</p>
+                            <p className="font-medium">{expense.categories?.name || 'Uncategorized'}</p>
                             <p className="text-sm text-muted-foreground">
                               {formatDate(expense.date)}
                               {expense.note && ` • ${expense.note}`}

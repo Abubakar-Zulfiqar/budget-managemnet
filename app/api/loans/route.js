@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
-import { getUser } from '@/lib/api-utils'
 
 // GET all loans for authenticated user
 export async function GET(request) {
@@ -31,13 +30,21 @@ export async function GET(request) {
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
         }
 
-        const { data: loans, error } = await supabase
+        const { data: rows, error } = await supabase
             .from('loans')
             .select('*')
             .eq('user_id', user.id)
             .order('created_at', { ascending: false })
 
         if (error) throw error
+
+        // The database only updates status when a loan is saved, so work out overdue here
+        const now = new Date()
+        const loans = rows.map(loan => (
+            loan.status === 'active' && loan.due_date && new Date(loan.due_date) < now
+                ? { ...loan, status: 'overdue' }
+                : loan
+        ))
 
         return NextResponse.json({ loans })
     } catch (error) {

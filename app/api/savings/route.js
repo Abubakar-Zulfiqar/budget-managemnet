@@ -1,10 +1,9 @@
 import { NextResponse } from 'next/server'
-import { supabase } from '@/lib/supabase'
-import { getUser } from '@/lib/api-utils'
+import { getAuth, isValidAmount } from '@/lib/api-utils'
 
 export async function GET(request) {
   try {
-    const user = await getUser(request)
+    const { user, supabase } = await getAuth(request)
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
@@ -27,12 +26,16 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
-    const user = await getUser(request)
+    const { user, supabase } = await getAuth(request)
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
     const { goalName, target, current, deadline } = await request.json()
+
+    if (!goalName?.trim() || !deadline || !isValidAmount(target) || !isValidAmount(current, true)) {
+      return NextResponse.json({ error: 'A goal name, deadline, positive target and non-negative current amount are required' }, { status: 400 })
+    }
 
     const { data: saving, error } = await supabase
       .from('savings')

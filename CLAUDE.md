@@ -52,16 +52,16 @@ HUGGING_FACE_API_KEY=hf_your_api_key_here
 All API routes follow this pattern:
 
 1. Client includes `Authorization: Bearer <token>` header (automatically via `fetchWithAuth()`)
-2. Server uses `getUser(request)` from `/lib/api-utils.js` to extract and verify JWT
+2. Server uses `getAuth(request)` from `/lib/api-utils.js` to verify the JWT and get a Supabase client that acts as the user (never query user data on the server with the shared client from `/lib/supabase.js`: RLS treats it as anonymous)
 3. Database queries use `auth.uid()` with Row-Level Security (RLS)
 4. Users can only access their own data
 
 **Example API route structure:**
 ```javascript
-import { getUser } from '@/lib/api-utils'
+import { getAuth } from '@/lib/api-utils'
 
 export async function GET(request) {
-  const user = await getUser(request)
+  const { user, supabase } = await getAuth(request)
   if (!user) {
     return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401 })
   }
@@ -178,7 +178,7 @@ This allows proper RLS enforcement and ensures users can only access their own d
 1. Create migration in `/supabase/migrations/YYYYMMDDHHMMSS_feature_name.sql`
 2. Include RLS policies in migration
 3. Create API route in `/app/api/feature-name/route.js`
-4. Use `getUser(request)` for authentication
+4. Use `getAuth(request)` for authentication
 5. Create page component in `/app/feature-name/page.js`
 6. Add navigation link in `/components/Navigation.js`
 
@@ -186,11 +186,10 @@ This allows proper RLS enforcement and ensures users can only access their own d
 
 ```javascript
 // /app/api/feature/route.js
-import { getUser, createResponse, createErrorResponse } from '@/lib/api-utils'
-import { supabase } from '@/lib/supabase'
+import { getAuth, createResponse, createErrorResponse } from '@/lib/api-utils'
 
 export async function GET(request) {
-  const user = await getUser(request)
+  const { user, supabase } = await getAuth(request)
   if (!user) return createErrorResponse('Unauthorized', 401)
 
   const { data, error } = await supabase
@@ -240,7 +239,7 @@ const mutation = useMutation({
 ### Authentication
 - **Context:** `/contexts/AuthContext.js` - User state, login/logout/signup
 - **Form:** `/components/AuthForm.js` - Login/signup UI
-- **API Utility:** `/lib/api-utils.js:getUser()` - Server-side auth verification
+- **API Utility:** `/lib/api-utils.js:getAuth()` - Server-side auth verification
 
 ### Dashboard
 - **Component:** `/components/Dashboard.js` - Main dashboard with stats
@@ -283,7 +282,7 @@ Per git history:
 
 ## Security Considerations
 
-- All API routes verify JWT tokens via `getUser(request)`
+- All API routes verify JWT tokens via `getAuth(request)`
 - Row-Level Security (RLS) enforced on all database tables
 - Never commit `.env.local` - all secrets in environment variables
 - CORS configured in Supabase for Vercel domain

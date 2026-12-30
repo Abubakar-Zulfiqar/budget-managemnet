@@ -36,17 +36,27 @@ export default function SettingsPage() {
   const handleDataExport = async () => {
     try {
       // Fetch all user data
-      const [incomesRes, expensesRes, categoriesRes] = await Promise.all([
+      const [incomesRes, expensesRes, categoriesRes, savingsRes, loansRes] = await Promise.all([
         fetchWithAuth('/api/income'),
         fetchWithAuth('/api/expenses'),
-        fetchWithAuth('/api/categories')
+        fetchWithAuth('/api/categories'),
+        fetchWithAuth('/api/savings'),
+        fetchWithAuth('/api/loans')
       ])
 
-      const [incomesData, expensesData, categoriesData] = await Promise.all([
+      const [incomesData, expensesData, categoriesData, savingsData, loansData] = await Promise.all([
         incomesRes.json(),
         expensesRes.json(),
-        categoriesRes.json()
+        categoriesRes.json(),
+        savingsRes.json(),
+        loansRes.json()
       ])
+
+      const loans = await Promise.all((loansData.loans || []).map(async (loan) => {
+        const response = await fetchWithAuth(`/api/loans/${loan.id}/payments`)
+        const { payments } = await response.json()
+        return { ...loan, payments }
+      }))
 
       // Create export data
       const exportData = {
@@ -56,7 +66,9 @@ export default function SettingsPage() {
         },
         incomes: incomesData.incomes || [],
         expenses: expensesData.expenses || [],
-        categories: categoriesData.categories || []
+        categories: categoriesData.categories || [],
+        savings: savingsData.savings || [],
+        loans
       }
 
       // Create and download JSON file

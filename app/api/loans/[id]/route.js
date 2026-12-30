@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
+import { isValidAmount } from '@/lib/api-utils'
 
 // PUT update loan
 export async function PUT(request, context) {
@@ -32,7 +33,14 @@ export async function PUT(request, context) {
 
         const { id } = await context.params
         const body = await request.json()
-        const { personName, loanType, totalAmount, remainingAmount, interestRate, startDate, dueDate, note, status } = body
+        const { personName, loanType, totalAmount, interestRate, startDate, dueDate, note } = body
+
+        if (!personName || !['given', 'taken'].includes(loanType) || !startDate || !isValidAmount(totalAmount)) {
+            return NextResponse.json(
+                { error: 'Person name, loan type, start date and an amount greater than 0 are required' },
+                { status: 400 }
+            )
+        }
 
         // Verify loan ownership
         const { data: existingLoan, error: fetchError } = await supabase
@@ -46,18 +54,28 @@ export async function PUT(request, context) {
             return NextResponse.json({ error: 'Loan not found' }, { status: 404 })
         }
 
+        // Keep what has already been paid when the total changes
+        const paid = existingLoan.total_amount - existingLoan.remaining_amount
+        const remaining = Math.round((Number(totalAmount) - paid) * 100) / 100
+
+        if (remaining < 0) {
+            return NextResponse.json(
+                { error: `Total cannot be less than the amount already paid (${paid})` },
+                { status: 400 }
+            )
+        }
+
         const { data: loan, error } = await supabase
             .from('loans')
             .update({
                 person_name: personName,
                 loan_type: loanType,
                 total_amount: totalAmount,
-                remaining_amount: remainingAmount !== undefined ? remainingAmount : existingLoan.remaining_amount,
+                remaining_amount: remaining,
                 interest_rate: interestRate || 0,
                 start_date: startDate,
                 due_date: dueDate || null,
                 note: note || null,
-                status: status || existingLoan.status,
                 updated_at: new Date().toISOString()
             })
             .eq('id', id)

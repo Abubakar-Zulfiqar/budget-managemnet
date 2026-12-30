@@ -57,9 +57,7 @@ export default function SavingsPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries(['savings'])
-      setShowForm(false)
-      setSelectedDate(new Date())
-      reset()
+      closeForm()
     }
   })
 
@@ -73,10 +71,7 @@ export default function SavingsPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries(['savings'])
-      setShowForm(false)
-      setEditingSavings(null)
-      setSelectedDate(new Date())
-      reset()
+      closeForm()
     }
   })
 
@@ -99,8 +94,29 @@ export default function SavingsPage() {
     reset,
     setValue
   } = useForm({
-    resolver: yupResolver(savingsSchema)
+    resolver: yupResolver(savingsSchema),
+    defaultValues: {
+      deadline: new Date()
+    }
   })
+
+  // The date shown in the picker and the date in the form must always match
+  const clearForm = () => {
+    const today = new Date()
+    setEditingSavings(null)
+    setSelectedDate(today)
+    reset({ goalName: '', target: '', current: '', deadline: today })
+  }
+
+  const closeForm = () => {
+    setShowForm(false)
+    clearForm()
+  }
+
+  const openNewForm = () => {
+    clearForm()
+    setShowForm(true)
+  }
 
   const onSubmit = (data) => {
     if (editingSavings) {
@@ -112,7 +128,7 @@ export default function SavingsPage() {
 
   const handleEdit = (savings) => {
     setEditingSavings(savings)
-    setValue('goalName', savings.goalName)
+    setValue('goalName', savings.goal_name)
     setValue('target', savings.target)
     setValue('current', savings.current)
     const savingsDate = new Date(savings.deadline)
@@ -166,7 +182,7 @@ export default function SavingsPage() {
                 <h1 className="text-3xl font-bold tracking-tight">Savings Goals</h1>
                 <p className="text-muted-foreground">Track your financial goals</p>
               </div>
-              <Button onClick={() => setShowForm(true)}>
+              <Button onClick={openNewForm}>
                 <Plus className="mr-2 h-4 w-4" />
                 Add Goal
               </Button>
@@ -303,10 +319,7 @@ export default function SavingsPage() {
                         type="button"
                         variant="outline"
                         onClick={() => {
-                          setShowForm(false)
-                          setEditingSavings(null)
-                          setSelectedDate(new Date())
-                          reset()
+                          closeForm()
                         }}
                       >
                         Cancel
@@ -355,7 +368,7 @@ export default function SavingsPage() {
                         <div key={saving.id} className="p-4 border rounded-lg">
                           <div className="flex items-center justify-between mb-2">
                             <div>
-                              <h3 className="font-medium">{saving.goalName}</h3>
+                              <h3 className="font-medium">{saving.goal_name}</h3>
                               <p className="text-sm text-muted-foreground">
                                 Target: {formatCurrency(saving.target)} •
                                 Current: {formatCurrency(saving.current)}
@@ -401,7 +414,7 @@ export default function SavingsPage() {
 
                             <div className="flex items-center justify-between text-xs text-muted-foreground">
                               <span>{formatCurrency(saving.current)} saved</span>
-                              <span>{formatCurrency(saving.target - saving.current)} to go</span>
+                              <span>{formatCurrency(Math.max(saving.target - saving.current, 0))} to go</span>
                             </div>
                           </div>
                         </div>

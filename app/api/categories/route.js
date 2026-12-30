@@ -1,10 +1,9 @@
 import { NextResponse } from 'next/server'
-import { supabase } from '@/lib/supabase'
-import { getUser } from '@/lib/api-utils'
+import { getAuth } from '@/lib/api-utils'
 
 export async function GET(request) {
   try {
-    const user = await getUser(request)
+    const { user, supabase } = await getAuth(request)
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
@@ -27,18 +26,22 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
-    const user = await getUser(request)
+    const { user, supabase } = await getAuth(request)
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
     const { name } = await request.json()
 
+    if (!name?.trim()) {
+      return NextResponse.json({ error: 'Category name is required' }, { status: 400 })
+    }
+
     const { data: category, error } = await supabase
       .from('categories')
       .insert({
         user_id: user.id,
-        name
+        name: name.trim()
       })
       .select()
       .single()

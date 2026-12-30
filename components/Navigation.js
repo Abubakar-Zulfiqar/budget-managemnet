@@ -18,7 +18,8 @@ import {
   Sun,
   Moon,
   LogOut,
-  HandCoins
+  HandCoins,
+  PiggyBank
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -27,6 +28,7 @@ const navigation = [
   { name: 'Income', href: '/income', icon: DollarSign },
   { name: 'Expenses', href: '/expenses', icon: TrendingDown },
   { name: 'Loans', href: '/loans', icon: HandCoins },
+  { name: 'Savings', href: '/savings', icon: PiggyBank },
   { name: 'Categories', href: '/categories', icon: Target },
   { name: 'Reports', href: '/reports', icon: BarChart3 },
   { name: 'Settings', href: '/settings', icon: Settings },

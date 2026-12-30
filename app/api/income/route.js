@@ -1,10 +1,9 @@
 import { NextResponse } from 'next/server'
-import { supabase } from '@/lib/supabase'
-import { getUser } from '@/lib/api-utils'
+import { getAuth, getMonthRange, isValidAmount } from '@/lib/api-utils'
 
 export async function GET(request) {
   try {
-    const user = await getUser(request)
+    const { user, supabase } = await getAuth(request)
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
@@ -20,8 +19,7 @@ export async function GET(request) {
       .order('date', { ascending: false })
 
     if (month && year) {
-      const startDate = new Date(year, month - 1, 1).toISOString()
-      const endDate = new Date(year, month, 0, 23, 59, 59, 999).toISOString()
+      const { startDate, endDate } = getMonthRange(month, year)
       query = query
         .gte('date', startDate)
         .lte('date', endDate)
@@ -41,7 +39,7 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
-    const user = await getUser(request)
+    const { user, supabase } = await getAuth(request)
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
@@ -57,7 +55,7 @@ export async function POST(request) {
     }
 
     // Validate amount is positive
-    if (amount <= 0) {
+    if (!isValidAmount(amount)) {
       return NextResponse.json(
         { error: 'Amount must be greater than 0' },
         { status: 400 }
