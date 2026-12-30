@@ -6,18 +6,18 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { yupResolver } from '@hookform/resolvers/yup'
 import * as yup from 'yup'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { Dialog, DialogActions } from '@/components/ui/dialog'
+import { Field } from '@/components/ui/field'
 import { Select } from '@/components/ui/select'
 import { DatePickerComponent } from '@/components/ui/date-picker'
-import { X, DollarSign, TrendingDown } from 'lucide-react'
 import { fetchWithAuth } from '@/lib/api-utils'
+import { cn } from '@/lib/utils'
 
 const transactionSchema = yup.object({
   type: yup.string().oneOf(['income', 'expense']).required('Type is required'),
-  amount: yup.number().positive('Amount must be positive').required('Amount is required'),
+  amount: yup.number().typeError('Enter an amount').positive('Amount must be positive').required('Amount is required'),
   source: yup.string().when('type', {
     is: 'income',
     then: (schema) => schema.required('Source is required'),
@@ -32,9 +32,9 @@ const transactionSchema = yup.object({
   date: yup.date().required('Date is required'),
 })
 
-export default function QuickAddTransaction({ onClose }) {
+export default function QuickAddTransaction({ initialType = 'expense', onClose }) {
   const queryClient = useQueryClient()
-  const [transactionType, setTransactionType] = useState('expense')
+  const [transactionType, setTransactionType] = useState(initialType)
   const [selectedDate, setSelectedDate] = useState(new Date())
 
   const { data: categories } = useQuery({
@@ -68,7 +68,6 @@ export default function QuickAddTransaction({ onClose }) {
         queryClient.invalidateQueries(['expenses'])
       }
       queryClient.invalidateQueries(['dashboard'])
-      reset()
       onClose()
     }
   })
@@ -77,22 +76,20 @@ export default function QuickAddTransaction({ onClose }) {
     register,
     handleSubmit,
     formState: { errors },
-    reset,
-    watch,
-    setValue
+    setValue,
+    clearErrors
   } = useForm({
     resolver: yupResolver(transactionSchema),
     defaultValues: {
-      type: 'expense',
+      type: initialType,
       date: new Date()
     }
   })
 
-  const watchType = watch('type')
-
   const handleTypeChange = (type) => {
     setTransactionType(type)
-    setValue('type', type, { shouldValidate: true })
+    setValue('type', type)
+    clearErrors()
   }
 
   const handleDateChange = (date) => {
@@ -105,157 +102,68 @@ export default function QuickAddTransaction({ onClose }) {
   }
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <Card className="w-full max-w-md max-h-[90vh] overflow-y-auto">
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <div>
-              <CardTitle>Quick Add Transaction</CardTitle>
-              <CardDescription>Add income or expense quickly</CardDescription>
-            </div>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={onClose}
+    <Dialog title="Add transaction" onClose={onClose}>
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
+        <div role="group" aria-label="Type" className="grid grid-cols-2 gap-1 rounded-control bg-muted p-1">
+          {[['expense', 'Expense'], ['income', 'Income']].map(([type, label]) => (
+            <button
+              key={type}
+              type="button"
+              aria-pressed={transactionType === type}
+              onClick={() => handleTypeChange(type)}
+              className={cn(
+                'h-11 rounded-[10px] text-[15px]',
+                transactionType === type ? 'bg-card font-semibold' : 'font-medium text-muted-foreground'
+              )}
             >
-              <X className="h-4 w-4" />
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            {/* Transaction Type */}
-            <div className="space-y-2">
-              <Label>Transaction Type</Label>
-              <div className="grid grid-cols-2 gap-2">
-                <Button
-                  type="button"
-                  variant={watchType === 'income' ? 'default' : 'outline'}
-                  className={watchType === 'income' ? 'bg-green-600 hover:bg-green-700 text-white' : ''}
-                  onClick={() => handleTypeChange('income')}
-                >
-                  <DollarSign className="mr-2 h-4 w-4" />
-                  Income
-                </Button>
-                <Button
-                  type="button"
-                  variant={watchType === 'expense' ? 'default' : 'outline'}
-                  className={watchType === 'expense' ? 'bg-red-600 hover:bg-red-700 text-white' : ''}
-                  onClick={() => handleTypeChange('expense')}
-                >
-                  <TrendingDown className="mr-2 h-4 w-4" />
-                  Expense
-                </Button>
-              </div>
-              <input
-                type="hidden"
-                {...register('type')}
-              />
-            </div>
+              {label}
+            </button>
+          ))}
+        </div>
 
-            {/* Amount */}
+        <Field id="amount" label="Amount in rupees" error={errors.amount}>
+          <Input type="number" inputMode="decimal" step="0.01" {...register('amount')} />
+        </Field>
+
+        {transactionType === 'income' ? (
+          <Field id="source" label="Source" error={errors.source}>
+            <Input placeholder="Salary, freelance work" {...register('source')} />
+          </Field>
+        ) : (
+          <>
             <div className="space-y-2">
-              <Label htmlFor="amount">Amount (PKR)</Label>
-              <Input
-                id="amount"
-                type="number"
-                step="0.01"
-                placeholder="Enter amount"
-                {...register('amount')}
-                className={errors.amount ? 'border-destructive' : ''}
-              />
-              {errors.amount && (
-                <p className="text-sm text-destructive">{errors.amount.message}</p>
+              <Field id="categoryId" label="Category" error={errors.categoryId}>
+                <Select {...register('categoryId')}>
+                  <option value="">Select category</option>
+                  {categories?.map((category) => (
+                    <option key={category.id} value={category.id}>{category.name}</option>
+                  ))}
+                </Select>
+              </Field>
+              {categories?.length === 0 && (
+                <p className="text-sm text-muted-foreground">
+                  You have no categories yet.{' '}
+                  <Link href="/categories" onClick={onClose} className="font-medium text-primary underline">Create one first</Link>.
+                </p>
               )}
             </div>
+            <Field id="note" label="Note (optional)">
+              <Input {...register('note')} />
+            </Field>
+          </>
+        )}
 
-            {/* Income Source */}
-            {watchType === 'income' && (
-              <div className="space-y-2">
-                <Label htmlFor="source">Source</Label>
-                <Input
-                  id="source"
-                  placeholder="e.g., Salary, Freelance"
-                  {...register('source')}
-                  className={errors.source ? 'border-destructive' : ''}
-                />
-                {errors.source && (
-                  <p className="text-sm text-destructive">{errors.source.message}</p>
-                )}
-              </div>
-            )}
+        <Field id="date" label="Date" error={errors.date}>
+          <DatePickerComponent selected={selectedDate} onChange={handleDateChange} />
+        </Field>
 
-            {/* Expense Category */}
-            {watchType === 'expense' && (
-              <>
-                <div className="space-y-2">
-                  <Label htmlFor="categoryId">Category</Label>
-                  <Select
-                    id="categoryId"
-                    {...register('categoryId')}
-                    className={errors.categoryId ? 'border-destructive' : ''}
-                  >
-                    <option value="">Select category</option>
-                    {categories?.map((category) => (
-                      <option key={category.id} value={category.id}>
-                        {category.name}
-                      </option>
-                    ))}
-                  </Select>
-                  {errors.categoryId && (
-                    <p className="text-sm text-destructive">{errors.categoryId.message}</p>
-                  )}
-                  {categories?.length === 0 && (
-                    <p className="text-sm text-muted-foreground">
-                      You have no categories yet. <Link href="/categories" className="text-primary hover:underline">Create one first</Link>.
-                    </p>
-                  )}
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="note">Note (Optional)</Label>
-                  <Input
-                    id="note"
-                    placeholder="Add a note"
-                    {...register('note')}
-                  />
-                </div>
-              </>
-            )}
-
-            {/* Date */}
-            <div className="space-y-2">
-              <Label htmlFor="date">Date</Label>
-              <DatePickerComponent
-                selected={selectedDate}
-                onChange={handleDateChange}
-                placeholder="Select date"
-                className={errors.date ? 'border-destructive' : ''}
-              />
-              {errors.date && (
-                <p className="text-sm text-destructive">{errors.date.message}</p>
-              )}
-            </div>
-
-            <div className="flex space-x-2">
-              <Button
-                type="submit"
-                className="flex-1"
-                disabled={addTransactionMutation.isPending}
-              >
-                {addTransactionMutation.isPending ? 'Adding...' : 'Add Transaction'}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={onClose}
-              >
-                Cancel
-              </Button>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
-    </div>
+        <DialogActions>
+          <Button type="submit" disabled={addTransactionMutation.isPending}>
+            {addTransactionMutation.isPending ? 'Adding...' : `Add ${transactionType}`}
+          </Button>
+          <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
+        </DialogActions>
+      </form>
+    </Dialog>
   )
 }

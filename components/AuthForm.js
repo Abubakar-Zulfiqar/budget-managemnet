@@ -7,9 +7,10 @@ import * as yup from 'yup'
 import { useAuth } from '@/contexts/AuthContext'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Loader2, Eye, EyeOff } from 'lucide-react'
+import { Field } from '@/components/ui/field'
+import { Card } from '@/components/ui/card'
+import { Logo } from '@/components/Logo'
+import { Loader2 } from 'lucide-react'
 
 const signInSchema = yup.object({
   email: yup.string().email('Invalid email').required('Email is required'),
@@ -74,107 +75,58 @@ export default function AuthForm() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4">
-      <Card className="w-full max-w-md">
-        <CardHeader className="text-center">
-          <CardTitle className="text-2xl font-bold text-primary">Budget PKR</CardTitle>
-          <CardDescription>
-            {isSignUp ? 'Create your account' : 'Sign in to your account'}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder="Enter your email"
-                {...register('email')}
-                className={errors.email ? 'border-destructive' : ''}
-              />
-              {errors.email && (
-                <p className="text-sm text-destructive">{errors.email.message}</p>
-              )}
-            </div>
+    <main className="flex min-h-dvh flex-col items-center justify-center gap-7 p-4">
+      <Logo />
+      <Card className="w-full max-w-md rounded-panel p-6 sm:p-8">
+        <h1 className="text-2xl font-semibold tracking-tight">
+          {isSignUp ? 'Create your account' : 'Sign in to your account'}
+        </h1>
+        <p className="mt-1 mb-6 text-[15px] text-muted-foreground">See what you can spend each day until the month ends.</p>
 
-            <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
-              <div className="relative">
-                <Input
-                  id="password"
-                  type={showPassword ? 'text' : 'password'}
-                  placeholder="Enter your password"
-                  {...register('password')}
-                  className={errors.password ? 'border-destructive' : ''}
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
-                  onClick={() => setShowPassword(!showPassword)}
-                >
-                  {showPassword ? (
-                    <EyeOff className="h-4 w-4" />
-                  ) : (
-                    <Eye className="h-4 w-4" />
-                  )}
-                </Button>
-              </div>
-              {errors.password && (
-                <p className="text-sm text-destructive">{errors.password.message}</p>
-              )}
-            </div>
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
+          <Field id="email" label="Email" error={errors.email}>
+            <Input type="email" autoComplete="email" {...register('email')} />
+          </Field>
 
-            {isSignUp && (
-              <div className="space-y-2">
-                <Label htmlFor="confirmPassword">Confirm Password</Label>
-                <Input
-                  id="confirmPassword"
-                  type={showPassword ? 'text' : 'password'}
-                  placeholder="Confirm your password"
-                  {...register('confirmPassword')}
-                  className={errors.confirmPassword ? 'border-destructive' : ''}
-                />
-                {errors.confirmPassword && (
-                  <p className="text-sm text-destructive">{errors.confirmPassword.message}</p>
-                )}
-              </div>
-            )}
+          <Field
+            id="password"
+            label="Password"
+            error={errors.password}
+            action={
+              <Button type="button" variant="link" size="text" onClick={() => setShowPassword(!showPassword)}>
+                {showPassword ? 'Hide' : 'Show'}
+              </Button>
+            }
+          >
+            <Input
+              type={showPassword ? 'text' : 'password'}
+              autoComplete={isSignUp ? 'new-password' : 'current-password'}
+              {...register('password')}
+            />
+          </Field>
 
-            {message && (
-              <div className="p-3 text-sm bg-primary/10 border border-primary/20 rounded-md">
-                {message}
-              </div>
-            )}
+          {isSignUp && (
+            <Field id="confirmPassword" label="Confirm password" error={errors.confirmPassword}>
+              <Input type={showPassword ? 'text' : 'password'} autoComplete="new-password" {...register('confirmPassword')} />
+            </Field>
+          )}
 
-            {error && (
-              <div className="p-3 text-sm text-destructive bg-destructive/10 border border-destructive/20 rounded-md">
-                {error}
-              </div>
-            )}
+          {message && <p role="status" className="rounded-control bg-muted p-3.5 text-[15px]">{message}</p>}
+          {error && <p role="alert" className="rounded-control bg-destructive/10 p-3.5 text-[15px] text-destructive">{error}</p>}
 
-            <Button type="submit" className="w-full" disabled={loading}>
-              {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {isSignUp ? 'Sign Up' : 'Sign In'}
-            </Button>
-          </form>
+          <Button type="submit" className="w-full" disabled={loading}>
+            {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+            {isSignUp ? 'Sign up' : 'Sign in'}
+          </Button>
+        </form>
 
-          <div className="mt-6 text-center">
-            <p className="text-sm text-muted-foreground">
-              {isSignUp ? 'Already have an account?' : "Don't have an account?"}{' '}
-              <button
-                type="button"
-                onClick={toggleMode}
-                className="text-primary hover:underline font-medium"
-              >
-                {isSignUp ? 'Sign In' : 'Sign Up'}
-              </button>
-            </p>
-          </div>
-        </CardContent>
+        <p className="mt-6 text-center text-[15px] text-muted-foreground">
+          {isSignUp ? 'Already have an account?' : "Don't have an account?"}{' '}
+          <Button type="button" variant="link" size="text" onClick={toggleMode} className="mx-0 px-1 text-[15px]">
+            {isSignUp ? 'Sign in' : 'Sign up'}
+          </Button>
+        </p>
       </Card>
-    </div>
+    </main>
   )
 }

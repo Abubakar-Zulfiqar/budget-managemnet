@@ -179,7 +179,7 @@ This allows proper RLS enforcement and ensures users can only access their own d
 2. Include RLS policies in migration
 3. Create API route in `/app/api/feature-name/route.js`
 4. Use `getAuth(request)` for authentication
-5. Create page component in `/app/feature-name/page.js`
+5. Create page component in `/app/feature-name/page.js`, wrapped in `AppShell` (`/components/AppShell.js`), which adds the menu and the sign-in check
 6. Add navigation link in `/components/Navigation.js`
 
 ### Adding a New API Endpoint
@@ -242,7 +242,8 @@ const mutation = useMutation({
 - **API Utility:** `/lib/api-utils.js:getAuth()` - Server-side auth verification
 
 ### Dashboard
-- **Component:** `/components/Dashboard.js` - Main dashboard with stats
+- **Component:** `/components/Dashboard.js` - Overview, with the daily figure in `/components/DailyPanel.js`
+- **Calculation:** `/lib/daily.js` - What is left this month, shared over the remaining days (Pakistan time)
 - **Page:** `/app/page.js` - Dashboard page wrapper
 - **API:** `/api/expenses`, `/api/income` - Data sources
 
@@ -290,7 +291,7 @@ Per git history:
 
 ## Testing Approach
 
-No automated tests configured. Use manual testing checklist in README.md:
+`npm test` runs the checks for the daily figure (`tests/daily.test.mjs`, covering `lib/daily.js`). For everything else, use the manual testing checklist in README.md:
 - Authentication flows (signup/login/logout)
 - CRUD operations for all features
 - AI categorization and insights
@@ -303,5 +304,5 @@ No automated tests configured. Use manual testing checklist in README.md:
 - AI insights often fall back to rule-based (Hugging Face API key not always configured)
 - First AI call has 10-20 second cold start (model loading)
 - Free tier limits: Hugging Face ~30K chars/month
-- No automated tests (manual testing only)
+- Automated tests cover only the daily figure
 - No TypeScript (JavaScript only)

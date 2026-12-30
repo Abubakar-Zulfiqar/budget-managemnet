@@ -1,481 +1,162 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
+import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { DollarSign, TrendingDown, TrendingUp, Target, Plus, HandCoins } from 'lucide-react'
-import { formatCurrency, getCurrentMonth } from '@/lib/utils'
-import { useAuth } from '@/contexts/AuthContext'
-import { supabase } from '@/lib/supabase'
-import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from 'recharts'
+import { Plus } from 'lucide-react'
+import DailyPanel from '@/components/DailyPanel'
 import QuickAddTransaction from '@/components/QuickAddTransaction'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { BarList, LoadError } from '@/components/ui/page'
+import { useAuth } from '@/contexts/AuthContext'
 import { fetchWithAuth } from '@/lib/api-utils'
+import { getCategoryTotals, getComingUp, getDailyAllowance, nearbyDay, pakistanDate } from '@/lib/daily'
+import { cn, formatCurrency, formatDate, formatShortDate, getMonthName } from '@/lib/utils'
 
-
-const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884D8', '#82CA9D']
+const getJson = async (url) => (await fetchWithAuth(url)).json()
 
 export default function Dashboard() {
-  const [currentMonth, setCurrentMonth] = useState(getCurrentMonth())
-  const [showQuickAdd, setShowQuickAdd] = useState(false)
+  const [quickAdd, setQuickAdd] = useState(null) // 'income', 'expense' or null
   const { user } = useAuth()
+  const { year, month } = pakistanDate()
+  const monthName = getMonthName(month - 1)
 
-  // Fetch real data from APIs
-  const { data: dashboardData, isLoading, isError, isFetching, refetch } = useQuery({
-    queryKey: ['dashboard', currentMonth.year, currentMonth.month],
+  const { data, isPending, isLoadingError, isFetching, refetch } = useQuery({
+    queryKey: ['dashboard', year, month],
     queryFn: async () => {
-      // Calculate previous month
-      const prevMonth = currentMonth.month === 0 ? 11 : currentMonth.month - 1
-      const prevYear = currentMonth.month === 0 ? currentMonth.year - 1 : currentMonth.year
-
-      // Fetch current month and previous month data
-      const [incomesRes, expensesRes, loansRes, prevIncomesRes, prevExpensesRes] = await Promise.all([
-        fetchWithAuth(`/api/income?month=${currentMonth.month + 1}&year=${currentMonth.year}`),
-        fetchWithAuth(`/api/expenses?month=${currentMonth.month + 1}&year=${currentMonth.year}`),
-        fetchWithAuth('/api/loans'),
-        fetchWithAuth(`/api/income?month=${prevMonth + 1}&year=${prevYear}`),
-        fetchWithAuth(`/api/expenses?month=${prevMonth + 1}&year=${prevYear}`)
+      const [{ incomes }, { expenses }, { loans }, { savings }] = await Promise.all([
+        getJson(`/api/income?month=${month}&year=${year}`),
+        getJson(`/api/expenses?month=${month}&year=${year}`),
+        getJson('/api/loans'),
+        getJson('/api/savings')
       ])
-
-      const [incomesData, expensesData, loansData, prevIncomesData, prevExpensesData] = await Promise.all([
-        incomesRes.json(),
-        expensesRes.json(),
-        loansRes.json(),
-        prevIncomesRes.json(),
-        prevExpensesRes.json()
-      ])
-
-      const incomes = incomesData.incomes || []
-      const expenses = expensesData.expenses || []
-      const loans = loansData.loans || []
-      const prevIncomes = prevIncomesData.incomes || []
-      const prevExpenses = prevExpensesData.expenses || []
-
-      // Calculate totals
-      const totalIncome = incomes.reduce((sum, income) => sum + income.amount, 0)
-      const totalExpenses = expenses.reduce((sum, expense) => sum + expense.amount, 0)
-      const remainingBalance = totalIncome - totalExpenses
-
-      // Calculate previous month totals
-      const prevTotalIncome = prevIncomes.reduce((sum, income) => sum + income.amount, 0)
-      const prevTotalExpenses = prevExpenses.reduce((sum, expense) => sum + expense.amount, 0)
-
-      // Calculate percentage changes
-      const incomeChange = prevTotalIncome > 0 ? ((totalIncome - prevTotalIncome) / prevTotalIncome) * 100 : 0
-      const expenseChange = prevTotalExpenses > 0 ? ((totalExpenses - prevTotalExpenses) / prevTotalExpenses) * 100 : 0
-
-      // Group expenses by category
-      const expensesByCategory = expenses.reduce((acc, expense) => {
-        const categoryName = expense.categories?.name || 'Uncategorized'
-        if (!acc[categoryName]) {
-          acc[categoryName] = 0
-        }
-        acc[categoryName] += expense.amount
-        return acc
-      }, {})
-
-      const categoryData = Object.entries(expensesByCategory).map(([name, value], index) => ({
-        name,
-        value,
-        color: COLORS[index % COLORS.length]
-      }))
-
-      // Share of this month's income left after expenses (same as the Reports page)
-      const savingsRate = totalIncome > 0 ? Math.round((remainingBalance / totalIncome) * 100) : 0
-
-      // Create recent transactions (combine incomes and expenses)
-      const recentTransactions = [
-        ...incomes.slice(0, 5).map(income => ({
-          id: income.id,
-          type: 'income',
-          amount: income.amount,
-          description: income.source,
-          date: income.date
-        })),
-        ...expenses.slice(0, 5).map(expense => ({
-          id: expense.id,
-          type: 'expense',
-          amount: expense.amount,
-          description: expense.categories?.name || 'Expense',
-          date: expense.date
-        }))
-      ].sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 8)
-
-      // Calculate loan statistics
-      const totalLoansGiven = loans
-        .filter(l => l.loan_type === 'given')
-        .reduce((sum, l) => sum + parseFloat(l.remaining_amount), 0)
-
-      const totalLoansTaken = loans
-        .filter(l => l.loan_type === 'taken')
-        .reduce((sum, l) => sum + parseFloat(l.remaining_amount), 0)
-
-      // Calculate net position: Balance + Money to Receive - Money to Pay
-      const netPosition = remainingBalance + totalLoansGiven - totalLoansTaken
-
-      return {
-        totalIncome,
-        totalExpenses,
-        remainingBalance,
-        expensesByCategory: categoryData,
-        savingsRate,
-        recentTransactions,
-        expenses,
-        incomes,
-        incomeChange,
-        expenseChange,
-        totalLoansGiven,
-        totalLoansTaken,
-        netPosition,
-        loans
-      }
+      return { incomes: incomes || [], expenses: expenses || [], loans: loans || [], savings: savings || [] }
     },
+    enabled: !!user,
     refetchOnWindowFocus: true,
     staleTime: 30000 // 30 seconds
   })
 
-  if (isLoading) {
-    return (
-      <div className="space-y-6">
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-          {[...Array(5)].map((_, i) => (
-            <Card key={i}>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <div className="h-4 bg-muted animate-pulse rounded w-24"></div>
-                <div className="h-4 w-4 bg-muted animate-pulse rounded"></div>
-              </CardHeader>
-              <CardContent>
-                <div className="h-8 bg-muted animate-pulse rounded w-20 mb-2"></div>
-                <div className="h-3 bg-muted animate-pulse rounded w-32"></div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      </div>
-    )
-  }
+  return (
+    <>
+      <header className="hidden items-center justify-between lg:flex">
+        <h1 className="text-[26px] font-semibold leading-tight tracking-tight">{monthName}</h1>
+        <Button variant="highlight" onClick={() => setQuickAdd('expense')}>
+          <Plus className="h-4 w-4" strokeWidth={2.6} aria-hidden="true" />
+          Add transaction
+        </Button>
+      </header>
 
-  if (isError && !dashboardData) {
-    return (
-      <div className="text-center py-16 space-y-4">
-        <p className="text-lg font-medium">Could not load your dashboard</p>
-        <Button onClick={() => refetch()} disabled={isFetching}>Try again</Button>
-      </div>
-    )
-  }
+      {isLoadingError ? (
+        <LoadError what="overview" onRetry={() => refetch()} retrying={isFetching} />
+      ) : (
+        <DailyPanel
+          monthName={monthName}
+          allowance={isPending ? null : getDailyAllowance(data.incomes, data.expenses)}
+          onAddIncome={() => setQuickAdd('income')}
+        />
+      )}
 
-  const { totalIncome, totalExpenses, remainingBalance, expensesByCategory, savingsRate, recentTransactions, expenses, incomes, incomeChange, expenseChange, totalLoansGiven, totalLoansTaken, netPosition } = dashboardData
+      {data && <Details {...data} />}
+
+      {quickAdd && <QuickAddTransaction initialType={quickAdd} onClose={() => setQuickAdd(null)} />}
+    </>
+  )
+}
+
+function Details({ incomes, expenses, loans, savings }) {
+  const categories = getCategoryTotals(expenses, 5).map(category => ({ ...category, text: formatCurrency(category.value) }))
+  const comingUp = getComingUp(loans, savings)
+  const latest = [
+    ...incomes.map(income => ({ ...income, name: income.source, positive: true })),
+    ...expenses.map(expense => {
+      const category = expense.categories?.name || 'Uncategorized'
+      return { ...expense, name: expense.note || category, category: expense.note && category }
+    })
+  ].sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 5)
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
-          <p className="text-muted-foreground">
-            Welcome back! Here's your financial overview for {currentMonth.monthName} {currentMonth.year}.
-          </p>
-        </div>
-        <Button onClick={() => setShowQuickAdd(true)}>
-          <Plus className="mr-2 h-4 w-4" />
-          Add Transaction
-        </Button>
-      </div>
+    <div className="grid gap-x-10 gap-y-9 pt-2 md:grid-cols-2 xl:grid-cols-3">
+      <Section title="Coming up" className="xl:order-3">
+        {comingUp.length === 0 ? (
+          <Nothing>No loans due and no savings goals in progress.</Nothing>
+        ) : (
+          <ul className="space-y-3">
+            {comingUp.map(item => <ComingUpItem key={(item.loan || item.goal).id} item={item} />)}
+          </ul>
+        )}
+      </Section>
 
-      {/* Quick Add Transaction Modal */}
-      {showQuickAdd && (
-        <QuickAddTransaction onClose={() => setShowQuickAdd(false)} />
-      )}
-
-      {/* Stats Cards */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Income</CardTitle>
-            <TrendingUp className="h-4 w-4 text-green-600" />
-          </CardHeader>
-          <CardContent>
-            {isFetching ? (
-              <div className="space-y-2">
-                <div className="h-8 bg-muted animate-pulse rounded w-24"></div>
-                <div className="h-3 bg-muted animate-pulse rounded w-32"></div>
-              </div>
-            ) : (
-              <>
-                <div className="text-2xl font-bold text-green-600">{formatCurrency(totalIncome)}</div>
-                <p className="text-xs text-muted-foreground">
-                  {incomeChange > 0 ? '+' : ''}{Math.round(incomeChange)}% from last month
-                </p>
-              </>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Expenses</CardTitle>
-            <TrendingDown className="h-4 w-4 text-red-600" />
-          </CardHeader>
-          <CardContent>
-            {isFetching ? (
-              <div className="space-y-2">
-                <div className="h-8 bg-muted animate-pulse rounded w-24"></div>
-                <div className="h-3 bg-muted animate-pulse rounded w-32"></div>
-              </div>
-            ) : (
-              <>
-                <div className="text-2xl font-bold text-red-600">{formatCurrency(totalExpenses)}</div>
-                <p className="text-xs text-muted-foreground">
-                  {expenseChange > 0 ? '+' : ''}{Math.round(expenseChange)}% from last month
-                </p>
-              </>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Remaining Balance</CardTitle>
-            <DollarSign className="h-4 w-4 text-blue-600" />
-          </CardHeader>
-          <CardContent>
-            {isFetching ? (
-              <div className="space-y-2">
-                <div className="h-8 bg-muted animate-pulse rounded w-24"></div>
-                <div className="h-3 bg-muted animate-pulse rounded w-32"></div>
-              </div>
-            ) : (
-              <>
-                <div className="text-2xl font-bold text-blue-600">{formatCurrency(remainingBalance)}</div>
-                <p className="text-xs text-muted-foreground">
-                  Income - Expenses
-                </p>
-              </>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card className="border-amber-200 dark:border-amber-900">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Net Position</CardTitle>
-            <Target className="h-4 w-4 text-amber-600" />
-          </CardHeader>
-          <CardContent>
-            {isFetching ? (
-              <div className="space-y-2">
-                <div className="h-8 bg-muted animate-pulse rounded w-24"></div>
-                <div className="h-3 bg-muted animate-pulse rounded w-32"></div>
-              </div>
-            ) : (
-              <>
-                <div className={`text-2xl font-bold ${netPosition >= 0 ? 'text-amber-600' : 'text-red-600'}`}>
-                  {formatCurrency(netPosition)}
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  Including loans
-                </p>
-              </>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Savings Rate</CardTitle>
-            <Target className="h-4 w-4 text-purple-600" />
-          </CardHeader>
-          <CardContent>
-            {isFetching ? (
-              <div className="space-y-2">
-                <div className="h-8 bg-muted animate-pulse rounded w-24"></div>
-                <div className="h-3 bg-muted animate-pulse rounded w-32"></div>
-              </div>
-            ) : (
-              <>
-                <div className="text-2xl font-bold text-purple-600">{savingsRate}%</div>
-                <p className="text-xs text-muted-foreground">
-                  of income saved
-                </p>
-              </>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Loans Summary Cards */}
-      {(isFetching || totalLoansGiven > 0 || totalLoansTaken > 0) && (
-        <div className="grid gap-4 md:grid-cols-2">
-          {(isFetching || totalLoansGiven > 0) && (
-            <Card className="border-green-200 dark:border-green-900">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Loans Given</CardTitle>
-                <HandCoins className="h-4 w-4 text-green-600" />
-              </CardHeader>
-              <CardContent>
-                {isFetching ? (
-                  <div className="space-y-2">
-                    <div className="h-8 bg-muted animate-pulse rounded w-24"></div>
-                    <div className="h-3 bg-muted animate-pulse rounded w-32"></div>
-                  </div>
-                ) : (
-                  <>
-                    <div className="text-2xl font-bold text-green-600">{formatCurrency(totalLoansGiven)}</div>
-                    <p className="text-xs text-muted-foreground">
-                      Amount to receive back
+      <Section title="Latest" href="/expenses" linkText="All expenses" className="xl:order-2">
+        {latest.length === 0 ? (
+          <Nothing>Nothing added this month yet.</Nothing>
+        ) : (
+          <ul className="space-y-3.5">
+            {latest.map(entry => {
+              const day = nearbyDay(entry.date) || formatShortDate(entry.date)
+              return (
+                <li key={entry.id} className="flex items-center justify-between gap-4 text-[15px]">
+                  <div className="min-w-0">
+                    <p className="truncate font-medium">{entry.name}</p>
+                    <p className="truncate text-sm text-muted-foreground">
+                      {entry.category ? `${day} in ${entry.category}` : day}
                     </p>
-                  </>
-                )}
-              </CardContent>
-            </Card>
-          )}
-
-          {(isFetching || totalLoansTaken > 0) && (
-            <Card className="border-orange-200 dark:border-orange-900">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Loans Taken</CardTitle>
-                <HandCoins className="h-4 w-4 text-orange-600" />
-              </CardHeader>
-              <CardContent>
-                {isFetching ? (
-                  <div className="space-y-2">
-                    <div className="h-8 bg-muted animate-pulse rounded w-24"></div>
-                    <div className="h-3 bg-muted animate-pulse rounded w-32"></div>
                   </div>
-                ) : (
-                  <>
-                    <div className="text-2xl font-bold text-orange-600">{formatCurrency(totalLoansTaken)}</div>
-                    <p className="text-xs text-muted-foreground">
-                      Amount to pay back
-                    </p>
-                  </>
-                )}
-              </CardContent>
-            </Card>
-          )}
-        </div>
-      )}
+                  <span className={cn('shrink-0 font-semibold', entry.positive && 'text-positive')}>
+                    {entry.positive && '+'}{formatCurrency(entry.amount)}
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </Section>
 
-      {/* Charts */}
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Expenses by Category</CardTitle>
-            <CardDescription>Breakdown of your spending this month</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="h-[300px]">
-              {expensesByCategory.length > 0 ? (
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={expensesByCategory}
-                      cx="50%"
-                      cy="50%"
-                      labelLine={false}
-                      label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
-                      outerRadius={80}
-                      fill="#8884d8"
-                      dataKey="value"
-                    >
-                      {expensesByCategory.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={entry.color} />
-                      ))}
-                    </Pie>
-                    <Tooltip
-                      formatter={(value) => formatCurrency(value)}
-                      contentStyle={{
-                        backgroundColor: 'hsl(var(--card))',
-                        border: '1px solid hsl(var(--border))',
-                        color: 'hsl(var(--card-foreground))'
-                      }}
-                    />
-                  </PieChart>
-                </ResponsiveContainer>
-              ) : (
-                <div className="flex items-center justify-center h-full text-muted-foreground">
-                  <div className="text-center">
-                    <p className="text-lg font-medium">No expenses yet</p>
-                    <p className="text-sm">Add some expenses to see the breakdown</p>
-                  </div>
-                </div>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Quick Stats</CardTitle>
-            <CardDescription>Your financial overview</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              <div className="flex justify-between items-center">
-                <span className="text-sm font-medium">Total Transactions</span>
-                <span className="text-lg font-bold">{incomes.length + expenses.length}</span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-sm font-medium">Categories Used</span>
-                <span className="text-lg font-bold">{expensesByCategory.length}</span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-sm font-medium">Average Expense</span>
-                <span className="text-lg font-bold">
-                  {expenses.length > 0
-                    ? `Rs ${Math.round(totalExpenses / expenses.length).toLocaleString()}`
-                    : 'Rs 0'
-                  }
-                </span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-sm font-medium">Savings Rate</span>
-                <span className="text-lg font-bold text-purple-600">{savingsRate}%</span>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Recent Transactions */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Recent Transactions</CardTitle>
-          <CardDescription>Your latest income and expenses</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-4">
-            {recentTransactions.length > 0 ? recentTransactions.map((transaction) => (
-              <div key={transaction.id} className="flex items-center justify-between p-4 border rounded-lg">
-                <div className="flex items-center space-x-4">
-                  <div className={`w-10 h-10 rounded-full flex items-center justify-center ${transaction.type === 'income'
-                    ? 'bg-green-100 text-green-600'
-                    : 'bg-red-100 text-red-600'
-                    }`}>
-                    {transaction.type === 'income' ? (
-                      <TrendingUp className="h-4 w-4" />
-                    ) : (
-                      <TrendingDown className="h-4 w-4" />
-                    )}
-                  </div>
-                  <div>
-                    <p className="font-medium">{transaction.description}</p>
-                    <p className="text-sm text-muted-foreground">{new Date(transaction.date).toLocaleDateString()}</p>
-                  </div>
-                </div>
-                <div className={`font-semibold ${transaction.type === 'income' ? 'text-green-600' : 'text-red-600'
-                  }`}>
-                  {transaction.type === 'income' ? '+' : '-'}{formatCurrency(transaction.amount)}
-                </div>
-              </div>
-            )) : (
-              <div className="text-center py-8 text-muted-foreground">
-                <p className="text-lg font-medium">No transactions yet</p>
-                <p className="text-sm">Add some income or expenses to see them here</p>
-              </div>
-            )}
-          </div>
-        </CardContent>
-      </Card>
+      <Section title="Where it went" href="/reports" linkText="Full report" className="xl:order-1">
+        {categories.length === 0 ? <Nothing>No spending this month yet.</Nothing> : <BarList items={categories} />}
+      </Section>
     </div>
+  )
+}
+
+function Section({ title, href, linkText, className, children }) {
+  return (
+    <section className={cn('min-w-0', className)}>
+      <div className="mb-3 flex items-baseline justify-between gap-4">
+        <h2 className="text-lg font-semibold">{title}</h2>
+        {href && <Link href={href} className={buttonVariants({ variant: 'link', size: 'text' })}>{linkText}</Link>}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+function Nothing({ children }) {
+  return <p className="text-[15px] text-muted-foreground">{children}</p>
+}
+
+function ComingUpItem({ item }) {
+  if (item.type === 'goal') {
+    const { goal, progress } = item
+    return (
+      <Card as="li" className="px-5 py-4 sm:px-5 sm:py-4">
+        <p className="text-[15px] font-semibold">{goal.goal_name} is {Math.floor(progress)}% there</p>
+        <p className="mt-0.5 text-sm text-muted-foreground">{formatCurrency(goal.current)} of {formatCurrency(goal.target)}</p>
+      </Card>
+    )
+  }
+
+  const { loan, overdue, relative } = item
+  const amount = formatCurrency(loan.remaining_amount)
+  return (
+    <Card as="li" className="px-5 py-4 sm:px-5 sm:py-4">
+      <p className="text-[15px] font-semibold">
+        {loan.loan_type === 'given' ? `${loan.person_name} owes you ${amount}` : `You owe ${loan.person_name} ${amount}`}
+      </p>
+      <p className={cn('mt-0.5 text-sm', overdue ? 'font-medium text-destructive' : 'text-muted-foreground')}>
+        {overdue ? `Overdue since ${formatDate(loan.due_date)}` : `Due ${relative}, on ${formatDate(loan.due_date)}`}
+      </p>
+    </Card>
   )
 }

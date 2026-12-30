@@ -1,39 +1,28 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { useRouter } from 'next/navigation'
-import { useAuth } from '@/contexts/AuthContext'
-import { useTheme } from '@/contexts/ThemeContext'
-import Navigation from '@/components/Navigation'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { useState } from 'react'
+import AppShell from '@/components/AppShell'
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { PageHeader } from '@/components/ui/page'
 import { Switch } from '@/components/ui/switch'
-import { Settings, User, Moon, Sun, Bell, Shield, Trash2 } from 'lucide-react'
+import { useAuth } from '@/contexts/AuthContext'
+import { useNotification } from '@/contexts/NotificationContext'
+import { useTheme } from '@/contexts/ThemeContext'
 import { fetchWithAuth } from '@/lib/api-utils'
 
+const NOT_YET = 'Not available yet'
+
 export default function SettingsPage() {
-  const { user, signOut, loading } = useAuth()
+  const { user, signOut } = useAuth()
   const { theme, toggleTheme } = useTheme()
-  const router = useRouter()
-  const [notifications, setNotifications] = useState(true)
-  const [emailUpdates, setEmailUpdates] = useState(false)
-
-  useEffect(() => {
-    if (!loading && !user) {
-      router.push('/')
-    }
-  }, [user, loading, router])
-
-  const handleDeleteAccount = () => {
-    if (confirm('Are you sure you want to delete your account? This action cannot be undone.')) {
-      // Implement account deletion logic
-      alert('Account deletion functionality will be implemented')
-    }
-  }
+  const { error: notifyError } = useNotification()
+  const [exporting, setExporting] = useState(false)
 
   const handleDataExport = async () => {
+    setExporting(true)
     try {
       // Fetch all user data
       const [incomesRes, expensesRes, categoriesRes, savingsRes, loansRes] = await Promise.all([
@@ -84,225 +73,85 @@ export default function SettingsPage() {
       URL.revokeObjectURL(url)
     } catch (error) {
       console.error('Export failed:', error)
-      alert('Failed to export data. Please try again.')
+      notifyError('Please try again.', 'Could not export your data')
+    } finally {
+      setExporting(false)
     }
   }
 
-  const handleEnable2FA = () => {
-    alert('Two-Factor Authentication setup will be implemented in a future update.')
-  }
-
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-      </div>
-    )
-  }
-
-  if (!user) {
-    return null // Will redirect via useEffect
-  }
-
   return (
-    <div className="min-h-screen bg-background">
-      <Navigation />
-      <main className="lg:pl-64 pt-16 lg:pt-0">
-        <div className="p-4 lg:p-8">
-          <div className="space-y-6">
-            {/* Header */}
-            <div>
-              <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
-              <p className="text-muted-foreground">Manage your account and preferences</p>
-            </div>
+    <AppShell>
+      <PageHeader title="Settings" />
 
-            {/* Profile Settings */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center space-x-2">
-                  <User className="h-5 w-5" />
-                  <span>Profile</span>
-                </CardTitle>
-                <CardDescription>Manage your account information</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="email">Email</Label>
-                  <Input
-                    id="email"
-                    type="email"
-                    value={user.email}
-                    disabled
-                    className="bg-muted"
-                  />
-                  <p className="text-sm text-muted-foreground">
-                    Email cannot be changed
-                  </p>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="password">Password</Label>
-                  <Button variant="outline" size="sm">
-                    Change Password
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Appearance Settings */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center space-x-2">
-                  {theme === 'dark' ? <Moon className="h-5 w-5" /> : <Sun className="h-5 w-5" />}
-                  <span>Appearance</span>
-                </CardTitle>
-                <CardDescription>Customize the look and feel</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <div className="space-y-0.5">
-                    <Label htmlFor="theme">Dark Mode</Label>
-                    <p className="text-sm text-muted-foreground">
-                      Switch between light and dark themes
-                    </p>
-                  </div>
-                  <Switch
-                    id="theme"
-                    checked={theme === 'dark'}
-                    onCheckedChange={toggleTheme}
-                  />
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Notification Settings */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center space-x-2">
-                  <Bell className="h-5 w-5" />
-                  <span>Notifications</span>
-                </CardTitle>
-                <CardDescription>Manage your notification preferences</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <div className="space-y-0.5">
-                    <Label htmlFor="notifications">Push Notifications</Label>
-                    <p className="text-sm text-muted-foreground">
-                      Receive notifications about your budget
-                    </p>
-                  </div>
-                  <Switch
-                    id="notifications"
-                    checked={notifications}
-                    onCheckedChange={setNotifications}
-                  />
-                </div>
-                <div className="flex items-center justify-between">
-                  <div className="space-y-0.5">
-                    <Label htmlFor="email-updates">Email Updates</Label>
-                    <p className="text-sm text-muted-foreground">
-                      Receive monthly budget summaries via email
-                    </p>
-                  </div>
-                  <Switch
-                    id="email-updates"
-                    checked={emailUpdates}
-                    onCheckedChange={setEmailUpdates}
-                  />
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Privacy & Security */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center space-x-2">
-                  <Shield className="h-5 w-5" />
-                  <span>Privacy & Security</span>
-                </CardTitle>
-                <CardDescription>Manage your data and security settings</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <div className="space-y-0.5">
-                    <Label>Data Export</Label>
-                    <p className="text-sm text-muted-foreground">
-                      Download all your data in a portable format
-                    </p>
-                  </div>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={handleDataExport}
-                  >
-                    Export Data
-                  </Button>
-                </div>
-                <div className="flex items-center justify-between">
-                  <div className="space-y-0.5">
-                    <Label>Two-Factor Authentication</Label>
-                    <p className="text-sm text-muted-foreground">
-                      Add an extra layer of security to your account
-                    </p>
-                  </div>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={handleEnable2FA}
-                  >
-                    Enable 2FA
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Danger Zone */}
-            <Card className="border-destructive">
-              <CardHeader>
-                <CardTitle className="flex items-center space-x-2 text-destructive">
-                  <Trash2 className="h-5 w-5" />
-                  <span>Danger Zone</span>
-                </CardTitle>
-                <CardDescription>Irreversible and destructive actions</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <div className="space-y-0.5">
-                    <Label className="text-destructive">Delete Account</Label>
-                    <p className="text-sm text-muted-foreground">
-                      Permanently delete your account and all associated data
-                    </p>
-                  </div>
-                  <Button
-                    variant="destructive"
-                    size="sm"
-                    onClick={handleDeleteAccount}
-                  >
-                    Delete Account
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Sign Out */}
-            <Card>
-              <CardContent className="pt-6">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h3 className="font-medium">Sign Out</h3>
-                    <p className="text-sm text-muted-foreground">
-                      Sign out of your account on this device
-                    </p>
-                  </div>
-                  <Button variant="outline" onClick={signOut}>
-                    Sign Out
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
+      <div className="max-w-2xl space-y-6">
+        <Section title="Profile">
+          <div className="space-y-2">
+            <Field id="email" label="Email">
+              <Input type="email" value={user?.email || ''} disabled readOnly />
+            </Field>
+            <p className="text-sm text-muted-foreground">Your email cannot be changed.</p>
           </div>
-        </div>
-      </main>
+          <Row title="Password" detail={NOT_YET}>
+            <Button variant="outline" disabled>Change password</Button>
+          </Row>
+        </Section>
+
+        <Section title="Appearance">
+          <Row title="Dark theme" detail="Easier on the eyes at night" id="theme">
+            <Switch aria-labelledby="theme" checked={theme === 'dark'} onCheckedChange={toggleTheme} />
+          </Row>
+        </Section>
+
+        <Section title="Notifications">
+          <Row title="Push notifications" detail={NOT_YET} id="push">
+            <Switch aria-labelledby="push" checked={false} disabled />
+          </Row>
+          <Row title="Monthly summary by email" detail={NOT_YET} id="email-updates">
+            <Switch aria-labelledby="email-updates" checked={false} disabled />
+          </Row>
+        </Section>
+
+        <Section title="Privacy and security">
+          <Row title="Export your data" detail="Everything you have added, in one JSON file">
+            <Button variant="outline" onClick={handleDataExport} disabled={exporting}>
+              {exporting ? 'Exporting...' : 'Export data'}
+            </Button>
+          </Row>
+          <Row title="Two-factor sign-in" detail={NOT_YET}>
+            <Button variant="outline" disabled>Turn on</Button>
+          </Row>
+          <Row title="Delete account" detail={NOT_YET}>
+            <Button variant="outline" disabled>Delete account</Button>
+          </Row>
+        </Section>
+
+        <Section title="This device">
+          <Row title="Sign out" detail="You can sign back in at any time">
+            <Button variant="outline" onClick={signOut}>Sign out</Button>
+          </Row>
+        </Section>
+      </div>
+    </AppShell>
+  )
+}
+
+function Section({ title, children }) {
+  return (
+    <Card>
+      <h2 className="mb-4 text-lg font-semibold">{title}</h2>
+      <div className="space-y-5">{children}</div>
+    </Card>
+  )
+}
+
+function Row({ title, detail, id, children }) {
+  return (
+    <div className="flex items-center justify-between gap-4">
+      <div className="min-w-0">
+        <p id={id} className="text-[15px] font-medium">{title}</p>
+        <p className="text-sm text-muted-foreground">{detail}</p>
+      </div>
+      <div className="shrink-0">{children}</div>
     </div>
   )
 }

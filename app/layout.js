@@ -1,29 +1,32 @@
-import { Geist, Geist_Mono } from "next/font/google";
+import { Onest } from "next/font/google";
 import "./globals.css";
 import ClientProviders from "./providers";
 import NotificationToast from "@/components/NotificationToast";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const onest = Onest({
+  variable: "--font-onest",
   subsets: ["latin"],
 });
 
 export const metadata = {
-  title: "Budget Management - Pakistan",
-  description: "Modern budget management app for salaried persons in Pakistan",
+  title: "Budget PKR",
+  description: "See what you can spend each day until the month ends",
 };
+
+// Runs before the page is drawn, so dark mode never flashes light first
+const applyTheme = `try {
+  var saved = localStorage.getItem('theme');
+  var dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  document.documentElement.classList.toggle('dark', dark);
+} catch (e) {}`;
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" suppressHydrationWarning>
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
-      >
+    <html lang="en" className={onest.variable} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: applyTheme }} />
+      </head>
+      <body className="antialiased">
         <ClientProviders>
           {children}
           <NotificationToast />
