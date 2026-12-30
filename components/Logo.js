@@ -14,7 +14,7 @@ export function Logo() {
   return (
     <span className="flex items-center gap-2.5 text-lg font-bold tracking-tight">
       <LogoMark />
-      Budget PKR
+      Budget
     </span>
   )
 }

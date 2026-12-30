@@ -9,7 +9,7 @@ const onest = Onest({
 });
 
 export const metadata = {
-  title: "Budget PKR",
+  title: "Budget",
   description: "See what you can spend each day until the month ends",
 };
 

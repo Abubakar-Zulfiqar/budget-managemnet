@@ -58,7 +58,7 @@ export default function Navigation() {
     <>
       {/* Desktop menu */}
       <nav aria-label="Main" className="fixed inset-y-0 left-0 z-40 hidden w-56 flex-col overflow-y-auto p-4 lg:flex">
-        <Link href="/" className="mb-5 rounded-control px-3 py-3" aria-label="Budget PKR, overview">
+        <Link href="/" className="mb-5 rounded-control px-3 py-3" aria-label="Budget, overview">
           <Logo />
         </Link>
         <div className="flex-1 space-y-1">
