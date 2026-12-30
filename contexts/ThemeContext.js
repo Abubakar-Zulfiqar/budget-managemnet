@@ -23,7 +23,7 @@ export const ThemeProvider = ({ children }) => {
   const toggleTheme = () => {
     const next = theme === 'dark' ? 'light' : 'dark'
     document.documentElement.classList.toggle('dark', next === 'dark')
-    localStorage.setItem('theme', next)
+    localStorage.setItem('theme-choice', next)
     setTheme(next)
   }
 

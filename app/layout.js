@@ -13,11 +13,11 @@ export const metadata = {
   description: "See what you can spend each day until the month ends",
 };
 
-// Runs before the page is drawn, so dark mode never flashes light first
+// Light unless dark was chosen in the app, whatever the device is set to.
+// Older versions saved the device's setting as 'theme', so the choice has its own name.
+// Runs before the page is drawn, so dark mode never flashes light first.
 const applyTheme = `try {
-  var saved = localStorage.getItem('theme');
-  var dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-  document.documentElement.classList.toggle('dark', dark);
+  document.documentElement.classList.toggle('dark', localStorage.getItem('theme-choice') === 'dark');
 } catch (e) {}`;
 
 export default function RootLayout({ children }) {
