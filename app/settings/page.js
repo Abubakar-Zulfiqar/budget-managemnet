@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import AppShell from '@/components/AppShell'
+import ChangePasswordDialog from '@/components/ChangePasswordDialog'
 import CurrencySelect from '@/components/CurrencySelect'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -23,6 +24,7 @@ export default function SettingsPage() {
   const { error: notifyError } = useNotification()
   const { currency } = useCurrency()
   const [exporting, setExporting] = useState(false)
+  const [changingPassword, setChangingPassword] = useState(false)
 
   const handleDataExport = async () => {
     setExporting(true)
@@ -95,8 +97,8 @@ export default function SettingsPage() {
             </Field>
             <p className="text-sm text-muted-foreground">Your email cannot be changed.</p>
           </div>
-          <Row title="Password" detail={NOT_YET}>
-            <Button variant="outline" disabled>Change password</Button>
+          <Row title="Password" detail="You'll need your current one">
+            <Button variant="outline" onClick={() => setChangingPassword(true)}>Change password</Button>
           </Row>
         </Section>
 
@@ -139,6 +141,8 @@ export default function SettingsPage() {
           </Row>
         </Section>
       </div>
+
+      {changingPassword && <ChangePasswordDialog onClose={() => setChangingPassword(false)} />}
     </AppShell>
   )
 }

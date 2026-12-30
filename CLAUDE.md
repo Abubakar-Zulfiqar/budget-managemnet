@@ -241,6 +241,11 @@ const mutation = useMutation({
 - **Form:** `/components/AuthForm.js` - Login/signup UI
 - **API Utility:** `/lib/api-utils.js:getAuth()` - Server-side auth verification
 
+### Passwords
+- **Logic:** `/lib/password.js` - change, reset with an emailed code, and error wording
+- **Screens:** `/components/ResetPasswordForm.js` (sign-in page) and `/components/ChangePasswordDialog.js` (Settings)
+- **Email:** Supabase Auth sends it, so the app holds no mail password or service key. The mail server and the "Reset password" template are set in the Supabase dashboard; the template's source is `/supabase/templates/reset-password.html`
+
 ### Dashboard
 - **Component:** `/components/Dashboard.js` - Overview, with the daily figure in `/components/DailyPanel.js`
 - **Calculation:** `/lib/daily.js` - What is left this month, shared over the remaining days (Pakistan time)
